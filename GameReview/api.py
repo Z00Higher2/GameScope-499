@@ -78,6 +78,11 @@ RESEND_FROM = os.getenv(
 # Steam search and game images.
 STEAM_SEARCH_URL = "https://store.steampowered.com/api/storesearch/"
 MAX_APP_ID = 4_294_967_295
+MAX_SEARCH_TAGS = 10
+MAX_TAG_NAME_LENGTH = 191
+MAX_SEARCH_TAGS_LENGTH = (
+    MAX_SEARCH_TAGS * MAX_TAG_NAME_LENGTH + MAX_SEARCH_TAGS - 1
+)
 STEAM_IMAGE_BASE = (
     "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps"
 )
@@ -2791,15 +2796,266 @@ def health():
 # ==========================================
 # Steam Search
 # ==========================================
+def parse_search_tags(value):
+    if value is None:
+        return []
+
+    raw_tags = value.split(",")
+    if not raw_tags or any(not tag.strip() for tag in raw_tags):
+        raise HTTPException(
+            status_code=422,
+            detail="Provide a comma-separated list of non-empty tags.",
+        )
+    if len(raw_tags) > MAX_SEARCH_TAGS:
+        raise HTTPException(
+            status_code=422,
+            detail=f"You can search with at most {MAX_SEARCH_TAGS} tags.",
+        )
+
+    tags = []
+    seen = set()
+    for raw_tag in raw_tags:
+        tag = " ".join(raw_tag.split())
+        if len(tag) > MAX_TAG_NAME_LENGTH:
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    f"Tag names must be at most "
+                    f"{MAX_TAG_NAME_LENGTH} characters."
+                ),
+            )
+        normalized = tag.casefold()
+        if normalized in seen:
+            raise HTTPException(
+                status_code=422,
+                detail="The tag list must not contain duplicates.",
+            )
+        seen.add(normalized)
+        tags.append(tag)
+    return tags
+
+
+def load_game_tags_by_app_ids(cursor, app_ids):
+    if not app_ids:
+        return {}
+
+    placeholders = ", ".join(["%s"] * len(app_ids))
+    cursor.execute(
+        f"""
+        SELECT g.app_id, gt.tag_name
+        FROM games g
+        JOIN game_tag_assignments assignment
+            ON assignment.game_id = g.game_id
+        JOIN game_tags gt
+            ON gt.tag_id = assignment.tag_id
+        WHERE g.app_id IN ({placeholders})
+        ORDER BY gt.tag_name
+        """,
+        tuple(app_ids),
+    )
+
+    game_tags = {app_id: [] for app_id in app_ids}
+    seen_by_game = {app_id: set() for app_id in app_ids}
+    for row in cursor.fetchall():
+        app_id = row["app_id"]
+        tag_name = row["tag_name"]
+        normalized = tag_name.casefold()
+        if normalized not in seen_by_game[app_id]:
+            game_tags[app_id].append(tag_name)
+            seen_by_game[app_id].add(normalized)
+    return game_tags
+
+
+def search_games_by_tags(query, tags):
+    connection = None
+    cursor = None
+
+    try:
+        connection = importer.connect_database(use_database=True)
+        cursor = connection.cursor(dictionary=True)
+
+        tag_placeholders = ", ".join(["%s"] * len(tags))
+        normalized_tags = [tag.casefold() for tag in tags]
+        cursor.execute(
+            f"""
+            SELECT DISTINCT gt.tag_name
+            FROM game_tags gt
+            JOIN game_tag_assignments assignment
+                ON assignment.tag_id = gt.tag_id
+            WHERE LOWER(gt.tag_name) IN ({tag_placeholders})
+            """,
+            tuple(normalized_tags),
+        )
+        available_tags = {
+            row["tag_name"].casefold(): row["tag_name"]
+            for row in cursor.fetchall()
+        }
+        unknown_tags = [
+            tag for tag in tags if tag.casefold() not in available_tags
+        ]
+        if unknown_tags:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Unknown tag(s): {', '.join(unknown_tags)}.",
+            )
+
+        matching_tags = [available_tags[tag.casefold()] for tag in tags]
+        match_placeholders = ", ".join(["%s"] * len(matching_tags))
+        parameters = list(matching_tags)
+        query_filter = ""
+        if query:
+            query_filter = """
+                AND (
+                    g.game_name LIKE %s
+                    OR CAST(g.app_id AS CHAR) = %s
+                )
+            """
+            parameters.extend((f"%{query}%", query))
+
+        cursor.execute(
+            f"""
+            SELECT g.app_id, g.game_name
+            FROM games g
+            WHERE EXISTS (
+                SELECT 1
+                FROM game_tag_assignments assignment
+                JOIN game_tags gt
+                    ON gt.tag_id = assignment.tag_id
+                WHERE assignment.game_id = g.game_id
+                    AND gt.tag_name IN ({match_placeholders})
+            )
+            {query_filter}
+            ORDER BY g.game_name ASC
+            LIMIT 8
+            """,
+            tuple(parameters),
+        )
+        rows = cursor.fetchall()
+        app_ids = [row["app_id"] for row in rows]
+        game_tags = load_game_tags_by_app_ids(cursor, app_ids)
+        selected_tags = {tag.casefold() for tag in matching_tags}
+
+        return [
+            {
+                "name": row["game_name"],
+                "appId": str(row["app_id"]),
+                "image": get_fallback_capsule(row["app_id"]),
+                "tags": [
+                    tag
+                    for tag in game_tags[row["app_id"]]
+                    if tag.casefold() in selected_tags
+                ],
+            }
+            for row in rows
+        ]
+    except HTTPException:
+        raise
+    except MySQLError as error:
+        raise database_error(error) from error
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if connection is not None and connection.is_connected():
+            connection.close()
+
+
+@app.get("/api/tags")
+def get_available_tags():
+    connection = None
+    cursor = None
+
+    try:
+        connection = importer.connect_database(use_database=True)
+        cursor = connection.cursor(dictionary=True)
+        cursor.execute(
+            """
+            SELECT DISTINCT gt.tag_name
+            FROM game_tags gt
+            JOIN game_tag_assignments assignment
+                ON assignment.tag_id = gt.tag_id
+            ORDER BY gt.tag_name ASC
+            """
+        )
+        return {"tags": [row["tag_name"] for row in cursor.fetchall()]}
+    except MySQLError as error:
+        raise database_error(error) from error
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if connection is not None and connection.is_connected():
+            connection.close()
+
+
+@app.get("/api/games/{app_id}/tags")
+def get_game_tags(app_id: int = Path(gt=0, le=MAX_APP_ID)):
+    connection = None
+    cursor = None
+
+    try:
+        connection = importer.connect_database(use_database=True)
+        cursor = connection.cursor(dictionary=True)
+        cursor.execute(
+            """
+            SELECT g.app_id, gt.tag_name
+            FROM games g
+            LEFT JOIN game_tag_assignments assignment
+                ON assignment.game_id = g.game_id
+            LEFT JOIN game_tags gt
+                ON gt.tag_id = assignment.tag_id
+            WHERE g.app_id = %s
+            ORDER BY gt.tag_name ASC
+            """,
+            (app_id,),
+        )
+        rows = cursor.fetchall()
+        if not rows:
+            raise HTTPException(status_code=404, detail="Game was not found.")
+        tags = []
+        seen = set()
+        for row in rows:
+            tag_name = row["tag_name"]
+            if tag_name and tag_name.casefold() not in seen:
+                tags.append(tag_name)
+                seen.add(tag_name.casefold())
+        return {
+            "appId": str(app_id),
+            "tags": tags,
+        }
+    except HTTPException:
+        raise
+    except MySQLError as error:
+        raise database_error(error) from error
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if connection is not None and connection.is_connected():
+            connection.close()
+
+
 @app.get("/api/search")
 def search_games(
-    q: str = Query(min_length=1, max_length=100)
+    q: str | None = Query(default=None, min_length=1, max_length=100),
+    tags: str | None = Query(
+        default=None,
+        max_length=MAX_SEARCH_TAGS_LENGTH,
+    ),
+    include_tags: bool = Query(default=False),
 ):
+    selected_tags = parse_search_tags(tags)
+    query = (q or "").strip()
+    if not query and not selected_tags:
+        raise HTTPException(
+            status_code=422,
+            detail="Provide a search query, one or more tags, or both.",
+        )
+    if selected_tags:
+        return search_games_by_tags(query, selected_tags)
+
     try:
         response = requests.get(
             STEAM_SEARCH_URL,
             params={
-                "term": q,
+                "term": query,
                 "l": "english",
                 "cc": "US",
             },
@@ -2836,6 +3092,28 @@ def search_games(
         )
         if len(results) >= 8:
             break
+
+    if include_tags and results:
+        connection = None
+        cursor = None
+        try:
+            connection = importer.connect_database(use_database=True)
+            cursor = connection.cursor(dictionary=True)
+            tags_by_app_id = load_game_tags_by_app_ids(
+                cursor,
+                [int(result["appId"]) for result in results],
+            )
+            for result in results:
+                result["tags"] = tags_by_app_id[
+                    int(result["appId"])
+                ]
+        except MySQLError as error:
+            raise database_error(error) from error
+        finally:
+            if cursor is not None:
+                cursor.close()
+            if connection is not None and connection.is_connected():
+                connection.close()
     return results
 # ==========================================
 # Steam Game Details
