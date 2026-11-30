@@ -312,7 +312,6 @@ function Dashboard({
 
       <ReviewHero
         mode={mode}
-        announcement="New frontend layout! Enjoy and find little secrets scattered across pages."
         searchValue={gameSearch}
         onSearchChange={(value) => {
           setGameSearch(value);
@@ -339,10 +338,7 @@ function Dashboard({
         statusIsError={error !== "" || searchError !== ""}
         buttonLabel={loading ? "ANALYZING..." : "ANALYZE GAME"}
         buttonDisabled={loading || !gameSearch.trim()}
-        links={[
-          { label: "VIEW ISSUES", onClick: () => setCurrentPage("issues") },
-          { label: "REVIEW SETTINGS", onClick: () => setCurrentPage("settings") },
-        ]}
+        links={[]}
       />
 
       {(loading || showDeveloperResults) && (

@@ -1,0 +1,516 @@
+/* =========================================================
+   ANALYTICS
+   Same minimal style as Reviews: header with the game card, tabs
+   instead of one long page, and a compact grid of charts. The
+   Issues, Patch impact and Compare tabs reuse the Issues component,
+   recoloured here to match. Green for players, purple for developers.
+========================================================= */
+
+.an-page {
+  --an-accent: #534ab7;
+  --an-accent-bright: #afa9ec;
+  --an-accent-soft: rgba(175, 169, 236, 0.18);
+  --an-bg: var(--page-bg, #f7f7f8);
+  --an-card: var(--card-bg, #ffffff);
+  --an-text: var(--text-primary, #171717);
+  --an-muted: var(--text-secondary, #737373);
+  --an-line: rgba(23, 23, 23, 0.08);
+  --an-field: var(--input-bg, #f3f4f6);
+  --an-heavy: "Archivo Black", "Arial Black", sans-serif;
+
+  min-height: 100vh;
+  background: var(--an-bg);
+  color: var(--an-text);
+}
+
+.an-page.an-player {
+  --an-accent: #1d9e75;
+  --an-accent-bright: #5dcaa5;
+  --an-accent-soft: rgba(93, 202, 165, 0.14);
+}
+
+.an-page.dark-mode {
+  --an-line: rgba(255, 255, 255, 0.08);
+  --an-accent: var(--an-accent-bright);
+}
+
+.an-container {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 116px 32px 64px;
+  box-sizing: border-box;
+}
+
+.an-container * {
+  box-sizing: border-box;
+}
+
+.an-page button {
+  font: inherit;
+  cursor: pointer;
+}
+
+/* ---------- Header ---------- */
+
+.an-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 32px;
+}
+
+.an-eyebrow,
+.an-label {
+  margin: 0;
+  color: var(--an-accent);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+}
+
+.an-header h1 {
+  margin: 6px 0 0;
+  font-family: var(--an-heavy);
+  font-size: 44px;
+  font-weight: 400;
+  line-height: 1.1;
+}
+
+.an-subtitle {
+  max-width: 480px;
+  margin: 10px 0 0;
+  color: var(--an-muted);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.an-game-card {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 16px;
+  width: 400px;
+  max-width: 100%;
+  padding: 12px;
+  border: 1px solid var(--an-line);
+  border-radius: 16px;
+  background: var(--an-card);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.05);
+}
+
+.an-game-thumb {
+  flex: none;
+  width: 150px;
+  height: 70px;
+  border-radius: 10px;
+  object-fit: cover;
+  background: var(--an-field);
+}
+
+.an-game-thumb-empty {
+  display: grid;
+  place-items: center;
+  color: var(--an-muted);
+  font-family: var(--an-heavy);
+  font-size: 24px;
+}
+
+.an-game-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.an-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--an-accent);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+}
+
+.an-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--an-accent-bright);
+  box-shadow: 0 0 0 3px var(--an-accent-soft);
+}
+
+.an-game-info strong {
+  overflow: hidden;
+  font-size: 17px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.an-game-info small {
+  color: var(--an-muted);
+  font-size: 12px;
+}
+
+/* ---------- Tabs ---------- */
+
+.an-tabs {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  border-bottom: 1px solid var(--an-line);
+}
+
+.an-tabs button {
+  flex: none;
+  margin-bottom: -1px;
+  padding: 10px 16px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--an-muted);
+  font-size: 15px;
+  font-weight: 600;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.an-tabs button:hover {
+  color: var(--an-text);
+}
+
+.an-tabs button.active {
+  border-bottom-color: var(--an-accent-bright);
+  color: var(--an-text);
+}
+
+/* ---------- Cards ---------- */
+
+.an-card {
+  padding: 22px 24px;
+  border: 1px solid var(--an-line);
+  border-radius: 20px;
+  background: var(--an-card);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.04);
+}
+
+.an-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.an-card-head h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.an-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.an-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 18px;
+  border: 1px solid var(--an-line);
+  border-radius: 16px;
+  background: var(--an-card);
+}
+
+.an-kpi span {
+  color: var(--an-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.an-kpi strong {
+  font-family: var(--an-heavy);
+  font-size: 26px;
+  font-weight: 400;
+  line-height: 1.2;
+}
+
+.an-kpi small {
+  color: var(--an-accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.an-bar {
+  overflow: hidden;
+  height: 5px;
+  margin-top: 6px;
+  border-radius: 3px;
+  background: var(--an-field);
+}
+
+.an-bar > div {
+  height: 100%;
+  border-radius: 3px;
+  background: var(--an-accent-bright);
+}
+
+.an-summary p {
+  margin: 8px 0 0;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.an-insights {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 20px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--an-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.an-insights li {
+  padding-left: 12px;
+  border-left: 2px solid var(--an-line);
+}
+
+.an-insights li.positive {
+  border-left-color: var(--an-accent-bright);
+}
+
+.an-insights strong {
+  color: var(--an-text);
+}
+
+/* Charts: a 3-column grid so everything fits in about one screen */
+.an-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.an-wide {
+  grid-column: span 2;
+}
+
+.an-chart {
+  position: relative;
+  height: 230px;
+}
+
+.an-legend {
+  display: flex;
+  gap: 14px;
+  color: var(--an-muted);
+  font-size: 12px;
+}
+
+.an-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.an-legend i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.an-donut-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.an-donut-center strong {
+  font-family: var(--an-heavy);
+  font-size: 28px;
+  font-weight: 400;
+}
+
+.an-donut-center span {
+  color: var(--an-muted);
+  font-size: 12px;
+}
+
+.an-toggle {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--an-field);
+}
+
+.an-toggle button {
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--an-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.an-toggle button.active {
+  background: var(--an-card);
+  color: var(--an-text);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.an-none {
+  margin: 0;
+  color: var(--an-muted);
+}
+
+.an-tooltip {
+  padding: 8px 10px;
+  border: 1px solid var(--an-line);
+  border-radius: 10px;
+  background: var(--an-card);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.1);
+  color: var(--an-text);
+  font-size: 12px;
+}
+
+.an-tooltip-label {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--an-muted);
+}
+
+.an-tooltip-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.an-tooltip-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.an-empty {
+  padding: 40px 24px;
+  text-align: center;
+}
+
+.an-empty p {
+  margin: 8px auto 0;
+  max-width: 420px;
+  color: var(--an-muted);
+  line-height: 1.6;
+}
+
+.an-empty button {
+  margin-top: 16px;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--an-accent-bright);
+  color: #111;
+  font-weight: 700;
+}
+
+/* ---------- Issues tabs inside Analytics ---------- */
+
+.an-page .issues-page.issues-embedded {
+  --issues-bg: transparent;
+  --issues-card: var(--an-card);
+  --issues-card-solid: var(--an-card);
+  --issues-soft: var(--an-field);
+  --issues-hover: var(--an-accent-soft);
+  --issues-text: var(--an-text);
+  --issues-muted: var(--an-muted);
+  --issues-line: var(--an-line);
+  --issues-purple: var(--an-accent);
+  --issues-indigo: var(--an-accent);
+  --issues-purple-soft: var(--an-accent-soft);
+  --issues-accent-glow: var(--an-accent-soft);
+  --issues-shadow: 0 6px 24px rgba(0, 0, 0, 0.04);
+
+  min-height: 0;
+  overflow: visible;
+  background: none;
+}
+
+.an-page .issues-embedded .issues-main {
+  width: 100%;
+  padding: 0;
+  animation: none;
+}
+
+.an-page .issues-embedded .issues-main::before {
+  display: none;
+}
+
+.issues-embedded-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin-bottom: 16px;
+}
+
+.issues-embedded-bar p {
+  margin: 0;
+  color: var(--an-muted);
+  font-size: 15px;
+}
+
+/* ---------- Smaller screens ---------- */
+
+@media (max-width: 1000px) {
+  .an-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .an-wide {
+    grid-column: span 2;
+  }
+
+  .an-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .an-container {
+    padding: 72px 16px 48px;
+  }
+
+  .an-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .an-header h1 {
+    font-size: 34px;
+  }
+
+  .an-grid,
+  .an-insights {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .an-wide {
+    grid-column: auto;
+  }
+}

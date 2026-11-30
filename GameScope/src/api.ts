@@ -835,6 +835,22 @@ export function startSteamLink() {
 }
 
 /*
+ * Begin Steam OpenID sign-in for an account with a linked Steam account.
+ *
+ * The backend redirects the browser to Steam, then back to
+ * /?steam_login=<result>.
+ */
+export const STEAM_LOGIN_MODE_KEY = "gamescope-steam-login-mode";
+
+export function startSteamLogin(selectedMode: string) {
+  // Remembered so the app can open the side picked on Sign In
+  sessionStorage.setItem(STEAM_LOGIN_MODE_KEY, selectedMode);
+  window.location.assign(
+    `${API_BASE_URL}/api/auth/steam/login`
+  );
+}
+
+/*
  * Disconnect the Steam account from the current
  * authenticated GameScope account.
  */

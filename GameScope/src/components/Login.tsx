@@ -1,7 +1,7 @@
 
 import React, { useState } from "react";
 import type { Mode } from "../type";
-import { login } from "../api";
+import { login, startSteamLogin } from "../api";
 import logo from "../img/gamescope-logo-light.png";
 import PongLogo from "./PongLogo";
 import "./SignIn.css";
@@ -15,8 +15,9 @@ interface LoginProps {
   ) => void | Promise<void>;
   onBack: () => void;
   mode: Mode;
-  onSignUpClick: () => void;
+  onSignUpClick: (selectedMode: Mode) => void;
   onForgotPasswordClick: (selectedMode: Mode) => void;
+  steamLoginError?: string;
 }
 
 function Login({
@@ -25,6 +26,7 @@ function Login({
   onSignUpClick,
   onForgotPasswordClick,
   mode,
+  steamLoginError = "",
 }: LoginProps) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -33,7 +35,7 @@ function Login({
   const [showPassword, setShowPassword] = useState(false);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [errorMessage, setErrorMessage] = useState("");
+  const [errorMessage, setErrorMessage] = useState(steamLoginError);
   const [notice, setNotice] = useState("");
 
   const isDeveloper = selectedMode === "developer";
@@ -234,11 +236,10 @@ function Login({
           <span>or</span>
         </div>
 
-        {/* Hooked up to Steam OpenID on the backend later */}
         <button
           type="button"
           className="signin-steam"
-          onClick={() => setNotice("Sign in with Steam is coming soon.")}
+          onClick={() => startSteamLogin(selectedMode)}
           disabled={isSubmitting}
         >
           Sign in with Steam
@@ -254,7 +255,7 @@ function Login({
           Don&apos;t have an account?{" "}
           <button
             type="button"
-            onClick={onSignUpClick}
+            onClick={() => onSignUpClick(selectedMode)}
             disabled={isSubmitting}
           >
             Create Account
@@ -262,8 +263,8 @@ function Login({
         </p>
 
         <p className="signin-fineprint">
-          Steam sign-in only reads your public profile. No passwords are
-          shared.
+          Steam sign-in works once Steam is linked to your account. It only
+          confirms your Steam ID; no passwords are shared.
         </p>
       </section>
     </main>

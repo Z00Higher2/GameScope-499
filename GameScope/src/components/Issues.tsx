@@ -26,10 +26,16 @@ interface IssuesProps {
   onLogout?: () => void;
   onOpenGame: (appId: string) => Promise<void>;
   isAdmin?: boolean;
+  // Shown inside Analytics: no navbar, page header or tab bar, and the
+  // parent picks the tab
+  embedded?: boolean;
+  tab?: IssuesTab;
+  onTabChange?: (tab: IssuesTab) => void;
 }
 
 type Issue = IssuesReport["issues"][number];
-type Tab = "game" | "patches" | "compare";
+export type IssuesTab = "game" | "patches" | "compare";
+type Tab = IssuesTab;
 
 const priorities: Issue["priority"][] = [
   "Critical",
@@ -78,10 +84,24 @@ function Issues({
   onLogout,
   onOpenGame,
   isAdmin = false,
+  embedded = false,
+  tab: tabProp,
+  onTabChange,
 }: IssuesProps) {
   const hasGame = analyzed && analyzedAppId !== "";
 
-  const [tab, setTab] = useState<Tab>(hasGame ? "game" : "compare");
+  const [tab, setTabState] = useState<Tab>(
+    tabProp ?? (hasGame ? "game" : "compare")
+  );
+
+  useEffect(() => {
+    if (tabProp) setTabState(tabProp);
+  }, [tabProp]);
+
+  const setTab = (next: Tab) => {
+    setTabState(next);
+    onTabChange?.(next);
+  };
   const [compareTopic, setCompareTopic] = useState("Bugs");
 
   const [selectedIssueName, setSelectedIssueName] = useState("");
@@ -286,8 +306,11 @@ function Issues({
 
   return (
     <div
-      className={`issues-page ${darkMode ? "issues-dark" : ""}`}
+      className={`issues-page ${darkMode ? "issues-dark" : ""} ${
+        embedded ? "issues-embedded" : ""
+      }`}
     >
+      {!embedded && (
       <Navbar
         darkMode={darkMode}
         setDarkMode={setDarkMode}
@@ -301,8 +324,29 @@ function Issues({
         onLogout={onLogout}
         isAdmin={isAdmin}
       />
+      )}
 
       <main className="issues-main">
+        {embedded ? (
+          tab === "game" && report && (
+            <div className="issues-embedded-bar">
+              <p>{summary}</p>
+              <button
+                type="button"
+                className="issues-primary-button"
+                onClick={exportReport}
+                disabled={exporting}
+              >
+                {exporting ? "Exporting..." : "Export report (CSV)"}
+              </button>
+              {exportError && (
+                <span className="issues-export-error" role="alert">
+                  {exportError}
+                </span>
+              )}
+            </div>
+          )
+        ) : (
         <section className="issues-header">
           <span className="issues-label">
             <span className="issues-live-dot" />
@@ -335,8 +379,10 @@ function Issues({
             )}
           </div>
         </section>
+        )}
 
         {/* ISSUE TABS */}
+        {!embedded && (
         <div className="issues-tabs" role="tablist" aria-label="Issues view">
           <button
             type="button"
@@ -368,6 +414,7 @@ function Issues({
             Compare across games
           </button>
         </div>
+        )}
 
         {/* COMPARE ACROSS GAMES */}
         {tab === "compare" && (

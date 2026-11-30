@@ -7,6 +7,7 @@ import type { Page, Mode } from "../type";
 import {
   DEFAULT_PREFERENCES,
   SETTINGS_KEY,
+  applyMotionPreference,
   loadPreferences,
 } from "../preferences";
 import type {
@@ -23,15 +24,6 @@ import type { SteamAccount } from "../api";
 
 const FAVORITES_KEY = "gamescope-favorite-games";
 
-const GENRES = [
-  "Action",
-  "RPG",
-  "Strategy",
-  "Indie",
-  "Simulation",
-  "Adventure",
-];
-
 function loadFavorites(): string[] {
   try {
     const stored = localStorage.getItem(FAVORITES_KEY);
@@ -47,7 +39,6 @@ type CategoryId =
   | "appearance"
   | "reviews"
   | "analysis"
-  | "dashboard"
   | "data"
   | "exports"
   | "steam"
@@ -64,7 +55,6 @@ const CATEGORIES: {
   { id: "appearance", label: "Appearance", help: "Personalize the interface." },
   { id: "reviews", label: "Reviews", help: "Set your default review browsing options." },
   { id: "analysis", label: "Analysis", help: "Configure review and issue-detection thresholds." },
-  { id: "dashboard", label: "Dashboard", help: "Choose your preferred starting point and display options." },
   { id: "data", label: "Data", help: "Set preferences for collecting game reviews." },
   { id: "exports", label: "Export", help: "Choose what the Issues page's exported report includes." },
   { id: "steam", label: "Steam", help: "Connect your Steam account to GameScope.", playerOnly: true },
@@ -108,8 +98,6 @@ function Settings({
   currentPage,
   setCurrentPage,
   onLogoClick,
-  accentColor,
-  setAccentColor,
   mode,
   setMode,
   isLoggedIn = false,
@@ -151,6 +139,7 @@ function Settings({
       SETTINGS_KEY,
       JSON.stringify(preferences)
     );
+    applyMotionPreference(preferences.animations);
   }, [preferences]);
 
   useEffect(() => {
@@ -338,18 +327,7 @@ function Settings({
 
   const resetPreferences = () => {
     setPreferences({ ...DEFAULT_PREFERENCES });
-    setAccentColor("purple");
     setSavedMessage("Preferences restored to defaults.");
-  };
-
-  const toggleGenre = (genre: string) => {
-    setPreferences((previous) => ({
-      ...previous,
-      preferredGenres: previous.preferredGenres.includes(genre)
-        ? previous.preferredGenres.filter((item) => item !== genre)
-        : [...previous.preferredGenres, genre],
-    }));
-    setSavedMessage("Genre preferences updated.");
   };
 
   const showHelp = (event: React.SyntheticEvent) => {
@@ -394,33 +372,11 @@ function Settings({
               ]}
               onChange={(value) => setDarkMode(value === "dark")}
             />
-            <ChoiceRow
-              label="Accent color"
-              help="Choose your interface highlight color."
-              value={accentColor}
-              options={[
-                ["purple", "Purple"],
-                ["blue", "Blue"],
-                ["green", "Green"],
-              ]}
-              onChange={(value) => {
-                const color = value as AccentColor;
-
-                setAccentColor(color);
-                updatePreference("accentColor", color);
-              }}
-            />
             <ToggleRow
               label="Animations"
-              help="Enable interface transitions and motion effects."
+              help="On plays GameScope's usual animations. Off turns all motion off across the site, so pages and results appear instantly."
               checked={preferences.animations}
               onChange={(value) => updatePreference("animations", value)}
-            />
-            <ToggleRow
-              label="Compact layout"
-              help="Reduce spacing between settings and controls."
-              checked={preferences.compactLayout}
-              onChange={(value) => updatePreference("compactLayout", value)}
             />
           </>
         );
@@ -497,50 +453,6 @@ function Settings({
               onChange={(value) =>
                 updatePreference("minimumIssueMentions", value)
               }
-            />
-            <ChoiceRow
-              label="Issue detection sentiment"
-              help="Choose which sentiment should be considered by the analysis pipeline."
-              value={preferences.issueSentiment}
-              options={SENTIMENT_OPTIONS}
-              onChange={(value) =>
-                updatePreference("issueSentiment", value as Sentiment)
-              }
-            />
-          </>
-        );
-
-      case "dashboard":
-        return (
-          <>
-            <ChoiceRow
-              label="Preferred landing page"
-              help="Choose which analysis page you prefer to open first."
-              value={preferences.defaultPage}
-              options={[
-                ["dashboard", "Dashboard"],
-                ["analytics", "Analytics"],
-                ["issues", "Issues"],
-                ["reviews", "Reviews"],
-              ]}
-              onChange={(value) =>
-                updatePreference(
-                  "defaultPage",
-                  value as Preferences["defaultPage"]
-                )
-              }
-            />
-            <ToggleRow
-              label="Summary cards"
-              help="Preference for showing top-level game statistics."
-              checked={preferences.showSummaryCards}
-              onChange={(value) => updatePreference("showSummaryCards", value)}
-            />
-            <ToggleRow
-              label="Charts and visualizations"
-              help="Preference for displaying analytics charts."
-              checked={preferences.showCharts}
-              onChange={(value) => updatePreference("showCharts", value)}
             />
           </>
         );
@@ -728,38 +640,10 @@ function Settings({
 
             <ToggleRow
               label="Hide games I already own"
-              help="Preference for future game discovery and recommendations."
+              help="Skips games in your imported Steam library on the trending cards. Needs a linked Steam account with your library imported."
               checked={preferences.hideOwnedGames}
               onChange={(value) => updatePreference("hideOwnedGames", value)}
             />
-            <ChoiceRow
-              label="Recommendation priority"
-              help="Choose what future game recommendations should emphasize."
-              value={preferences.recommendationPriority}
-              options={[
-                ["quality", "Review quality"],
-                ["sentiment", "Sentiment"],
-                ["issues", "Common issues"],
-              ]}
-              onChange={(value) =>
-                updatePreference(
-                  "recommendationPriority",
-                  value as Preferences["recommendationPriority"]
-                )
-              }
-            />
-
-            <p className="term-group">Preferred genres</p>
-
-            {GENRES.map((genre) => (
-              <ToggleRow
-                key={genre}
-                label={genre}
-                help="Select genres for future discovery features."
-                checked={preferences.preferredGenres.includes(genre)}
-                onChange={() => toggleGenre(genre)}
-              />
-            ))}
           </>
         );
 
@@ -782,12 +666,6 @@ function Settings({
               help="Download a JSON copy of your settings and saved games."
               action="Download"
               onClick={exportPreferences}
-            />
-            <ToggleRow
-              label="Notifications"
-              help="Save your preference for future in-app notifications."
-              checked={preferences.notifications}
-              onChange={(value) => updatePreference("notifications", value)}
             />
           </>
         );
@@ -817,9 +695,7 @@ function Settings({
 
   const notes: Partial<Record<CategoryId, React.ReactNode>> = {
     analysis:
-      "Review length and playtime apply on the Reviews page, and the issue mention threshold applies on the Issues page. The issue detection sentiment is saved as a preference but not applied yet.",
-    dashboard:
-      "Your current navigation still opens the Dashboard after Get Started. The default-page preference must be connected to App.tsx before it changes navigation behavior.",
+      "Review length and playtime apply on the Reviews page, and the issue mention threshold applies on the Issues page.",
     exports:
       "These choose what goes into Export report on the Issues page. Export settings downloads your settings, not the game's reviews.",
     steam: (
@@ -830,9 +706,7 @@ function Settings({
       </>
     ),
     players:
-      "Favorite games and genres are saved in this browser. They are not synced across devices or user accounts.",
-    privacy:
-      "Notifications are a saved preference only. This frontend does not currently send notifications or manage account data.",
+      "Favorite games are saved in this browser. They are not synced across devices or user accounts.",
     about:
       "GameScope helps players understand community feedback before purchasing a game and helps developers identify player sentiment, recurring issues, and areas for improvement.",
   };
@@ -840,9 +714,7 @@ function Settings({
   return (
     // Green for players, purple for developers
     <div
-      className={`settings-page ${isPlayer ? "term-player" : "term-dev"} ${
-        !preferences.animations ? "settings-reduced-motion" : ""
-      } ${preferences.compactLayout ? "settings-compact" : ""}`}
+      className={`settings-page ${isPlayer ? "term-player" : "term-dev"}`}
     >
       <Navbar
         darkMode={darkMode}

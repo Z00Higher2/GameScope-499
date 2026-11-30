@@ -1,16 +1,20 @@
 
 import React, { useState } from "react";
+import type { Mode } from "../type";
 import { resetPassword } from "../api";
-import "./Login.css";
+import logo from "../img/gamescope-logo-light.png";
+import PongLogo from "./PongLogo";
+import "./SignIn.css";
 
 interface ResetPasswordProps {
   darkMode: boolean;
+  mode: Mode;
   token: string;
   onBack: () => void;
 }
 
 function ResetPassword({
-  darkMode,
+  mode,
   token,
   onBack,
 }: ResetPasswordProps) {
@@ -69,152 +73,114 @@ function ResetPassword({
 
   return (
     <main
-      className={`login-page ${
-        darkMode ? "login-dark-mode" : "login-light-mode"
+      className={`signin-page ${
+        mode === "developer" ? "signin-dev" : "signin-player"
       }`}
     >
-      {/* Animated background */}
-      <div className="login-background">
-        <div className="login-glow login-glow-one" />
-        <div className="login-glow login-glow-two" />
-        <div className="login-grid" />
-      </div>
-
-      <section className="login-card">
-        {/* Back navigation */}
+      <section className="signin-card" aria-labelledby="reset-title">
         <button
           type="button"
-          className="login-back-button"
+          className="signin-back"
           onClick={onBack}
+          disabled={loading}
         >
-          <span className="login-back-arrow">←</span>
-          Back to Sign In
+          ← Back to Sign In
         </button>
 
-        {/* Branding */}
-        <div className="login-heading">
-          <div className="login-brand-icon">G</div>
+        <PongLogo src={logo} />
 
-          <span className="login-eyebrow">
-            ACCOUNT SECURITY
-          </span>
+        <h1 id="reset-title">
+          {submitted ? "PASSWORD UPDATED" : "RESET PASSWORD"}
+        </h1>
 
-          <h1>
-            Reset Password<span>.</span>
-          </h1>
-
-          <p>
-            {submitted
-              ? "Your account password has been updated."
-              : "Create a new password for your GameScope account."}
-          </p>
-        </div>
+        <p className="signin-subtitle">
+          {submitted
+            ? "Your account password has been updated."
+            : "Create a new password for your GameScope account."}
+        </p>
 
         {!submitted ? (
-          <form onSubmit={handleSubmit}>
-            <div className="login-field-group">
-              <label htmlFor="new-password">
-                New Password
-              </label>
+          <form className="signin-form" onSubmit={handleSubmit}>
+            <div className="signin-field">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="5" y="11" width="14" height="10" rx="2" />
+                <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+              </svg>
 
-              <div className="login-input-wrapper">
-                <span className="login-input-icon">🔒</span>
-
-                <input
-                  id="new-password"
-                  type="password"
-                  placeholder="Enter your new password"
-                  value={password}
-                  onChange={(event) => {
-                    setPassword(event.target.value);
-                    setError("");
-                  }}
-                  autoComplete="new-password"
-                  minLength={8}
-                  maxLength={128}
-                  required
-                  disabled={loading}
-                />
-              </div>
-
-              <span className="recovery-hint">
-                Use between 8 and 128 characters.
-              </span>
+              <input
+                type="password"
+                placeholder="New password"
+                aria-label="New password"
+                value={password}
+                onChange={(event) => {
+                  setPassword(event.target.value);
+                  setError("");
+                }}
+                autoComplete="new-password"
+                minLength={8}
+                maxLength={128}
+                required
+                disabled={loading}
+              />
             </div>
 
-            <div className="login-field-group">
-              <label htmlFor="confirm-password">
-                Confirm New Password
-              </label>
+            <p className="signin-hint">Use between 8 and 128 characters.</p>
 
-              <div className="login-input-wrapper">
-                <span className="login-input-icon">🔒</span>
+            <div className="signin-field">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="5" y="11" width="14" height="10" rx="2" />
+                <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+              </svg>
 
-                <input
-                  id="confirm-password"
-                  type="password"
-                  placeholder="Confirm your new password"
-                  value={confirmPassword}
-                  onChange={(event) => {
-                    setConfirmPassword(event.target.value);
-                    setError("");
-                  }}
-                  autoComplete="new-password"
-                  minLength={8}
-                  maxLength={128}
-                  required
-                  disabled={loading}
-                />
-              </div>
+              <input
+                type="password"
+                placeholder="Confirm new password"
+                aria-label="Confirm new password"
+                value={confirmPassword}
+                onChange={(event) => {
+                  setConfirmPassword(event.target.value);
+                  setError("");
+                }}
+                autoComplete="new-password"
+                minLength={8}
+                maxLength={128}
+                required
+                disabled={loading}
+              />
             </div>
 
             {error && (
-              <div className="login-error" role="alert">
+              <p className="signin-error" role="alert">
                 {error}
-              </div>
+              </p>
             )}
 
             <button
               type="submit"
-              className="login-submit-button"
+              className="signin-submit"
               disabled={loading}
             >
-              <span>
-                {loading
-                  ? "Updating Password..."
-                  : "Update Password"}
-              </span>
-
-              <span className="login-submit-arrow">
-                {loading ? "..." : "→"}
-              </span>
+              {loading ? "UPDATING PASSWORD..." : "UPDATE PASSWORD"}
             </button>
           </form>
         ) : (
-          <div className="recovery-success" role="status">
-            <div className="recovery-success-icon">✓</div>
-
-            <h2>Password Updated!</h2>
-
-            <p>
-              Your password has been changed successfully.
-              You can now sign in using your new password.
+          <div className="signin-form" role="status">
+            <p className="signin-success">
+              Your password has been changed successfully. You can now sign
+              in using your new password.
             </p>
 
             <button
               type="button"
-              className="login-submit-button"
+              className="signin-submit"
               onClick={onBack}
             >
-              <span>Return to Sign In</span>
-              <span className="login-submit-arrow">→</span>
+              RETURN TO SIGN IN
             </button>
           </div>
         )}
 
-        <p className="login-footer-text">
-          GameScope account security.
-        </p>
+        <p className="signin-fineprint">GameScope account security.</p>
       </section>
     </main>
   );

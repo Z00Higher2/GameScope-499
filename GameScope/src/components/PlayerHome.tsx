@@ -5,6 +5,7 @@ import {
   getGameDetails,
   analyzeGame,
   recordSearch,
+  getImportedSteamLibrary,
 } from "../api";
 import type { GameDetails, GameAnalysis } from "../api";
 import { getSteamImageSources } from "../steamImages";
@@ -12,6 +13,7 @@ import Navbar from "./Navbar";
 import ReviewHero from "./ReviewHero";
 import type { SearchGame } from "./ReviewHero";
 import type { Page, Mode } from "../type";
+import { loadPreferences } from "../preferences";
 import "./PlayerHome.css";
 import RightGameForPlayer from "./RightGameForPlayer";
 
@@ -460,6 +462,22 @@ function PlayerHome({
   const revealRef = useScrollReveal();
 
   const [searchValue, setSearchValue] = useState("");
+  const [ownedAppIds, setOwnedAppIds] = useState<string[]>([]);
+
+  // Settings > Hide games I already own: skip imported Steam games on the trending cards
+  useEffect(() => {
+    if (!isLoggedIn || !steamConnected || !loadPreferences().hideOwnedGames) {
+      setOwnedAppIds([]);
+      return;
+    }
+
+    const controller = new AbortController();
+    getImportedSteamLibrary(controller.signal)
+      .then(({ games }) => setOwnedAppIds(games.map((game) => game.appId)))
+      .catch(() => undefined);
+
+    return () => controller.abort();
+  }, [isLoggedIn, steamConnected]);
   const [searchResults, setSearchResults] = useState<SearchGame[]>([]);
   const [selectedGame, setSelectedGame] = useState<SearchGame | null>(null);
   const [searchLoading, setSearchLoading] = useState(false);
@@ -734,7 +752,6 @@ function PlayerHome({
 
       <ReviewHero
         mode={mode}
-        announcement="New frontend layout! Enjoy and find little secrets scattered across pages."
         searchValue={searchValue}
         onSearchChange={handleSearchChange}
         results={selectedGame ? [] : searchResults}
@@ -764,8 +781,8 @@ function PlayerHome({
         buttonDisabled={analysisLoading || refreshing || notReleased}
         links={[
           { label: "COMPARE GAMES", onClick: () => setCurrentPage("compare") },
-          { label: "REVIEW SETTINGS", onClick: () => setCurrentPage("settings") },
         ]}
+        hiddenAppIds={ownedAppIds}
       />
 
       {/* SELECTED GAME DETAILS */}

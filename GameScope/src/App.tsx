@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import Dashboard from "./components/Dashboard";
 import Analytics from "./components/Analytics";
 import Reviews from "./components/Reviews";
-import Issues from "./components/Issues";
 import Intro from "./components/Intro";
 import Settings from "./components/Settings";
 import MyLibrary from "./components/MyLibrary";
@@ -22,6 +21,7 @@ import {
   analyzeGame,
   getAnalysis,
   getCurrentUser,
+  STEAM_LOGIN_MODE_KEY,
   getSteamAccount,
   logout,
   startSteamLink,
@@ -32,7 +32,7 @@ import type {
   AccountRole,
 } from "./api";
 
-import { loadPreferences } from "./preferences";
+import { applyMotionPreference, loadPreferences } from "./preferences";
 
 import "./App.css";
 
@@ -43,13 +43,25 @@ export type { Page, Mode, AccentColor } from "./type";
 const SETTINGS_KEY = "gamescope-settings";
 const AUTH_KEY = "gamescope-demo-account";
 
-const ACCENT_VALUES: Record<
-  AccentColor,
-  { accent: string; strong: string }
-> = {
-  purple: { accent: "#7065ee", strong: "#8b80ff" },
-  blue: { accent: "#4388ff", strong: "#70a5ff" },
-  green: { accent: "#20a878", strong: "#43c995" },
+// The site accent follows the mode: green for players, purple for
+// developers (the same colours as the nav, Reviews and Analytics)
+const MODE_ACCENTS = {
+  player: {
+    accent: "#1d9e75",
+    strong: "#5dcaa5",
+    hover: "#0f6e56",
+    soft: "rgba(93, 202, 165, 0.14)",
+    glow: "rgba(93, 202, 165, 0.3)",
+    rgb: "29, 158, 117",
+  },
+  developer: {
+    accent: "#7f77dd",
+    strong: "#afa9ec",
+    hover: "#534ab7",
+    soft: "rgba(175, 169, 236, 0.18)",
+    glow: "rgba(175, 169, 236, 0.3)",
+    rgb: "127, 119, 221",
+  },
 };
 
 interface DemoAccount {
@@ -67,28 +79,6 @@ interface RecentActivity {
   positivePercentage: number;
   negativePercentage: number;
   totalReviews: number;
-}
-
-function getSavedAccentColor(): AccentColor {
-  try {
-    const saved = localStorage.getItem(SETTINGS_KEY);
-
-    if (saved) {
-      const settings = JSON.parse(saved);
-
-      if (
-        ["purple", "blue", "green"].includes(
-          settings.accentColor
-        )
-      ) {
-        return settings.accentColor as AccentColor;
-      }
-    }
-  } catch {
-    // Use the default accent color.
-  }
-
-  return "purple";
 }
 
 function getSavedActivityHistory(
@@ -109,6 +99,16 @@ function getSavedActivityHistory(
     return [];
   }
 }
+
+const STEAM_LOGIN_ERRORS: Record<string, string> = {
+  not_linked:
+    "No GameScope account is linked to this Steam account. Sign in with your email, then link Steam from your profile.",
+  expired:
+    "That Steam sign-in took too long or was already used. Please try again.",
+  unavailable:
+    "Steam couldn't be reached right now. Please try again in a moment.",
+  failed: "Steam sign-in was cancelled or couldn't be verified.",
+};
 
 function App() {
   const [resetToken, setResetToken] = useState(
@@ -132,8 +132,10 @@ function App() {
     );
   }, [darkMode]);
 
-  const [accentColor, setAccentColor] =
-    useState<AccentColor>(getSavedAccentColor);
+
+  useEffect(() => {
+    applyMotionPreference(loadPreferences().animations);
+  }, []);
 
   // ------------------------------------------
   // AUTHENTICATION / SERVER SESSION
@@ -201,6 +203,44 @@ function App() {
     setCurrentPage("profile");
 
     window.history.replaceState({}, "", "/");
+  }, [account, authLoading]);
+
+  // ------------------------------------------
+  // STEAM SIGN-IN RETURN
+  // ------------------------------------------
+
+  const [steamLoginError, setSteamLoginError] = useState("");
+
+  useEffect(() => {
+    const result = new URLSearchParams(window.location.search).get(
+      "steam_login"
+    );
+
+    if (!result || authLoading) return;
+
+    window.history.replaceState({}, "", "/");
+
+    const pickedMode = sessionStorage.getItem(STEAM_LOGIN_MODE_KEY);
+    sessionStorage.removeItem(STEAM_LOGIN_MODE_KEY);
+
+    if (result === "success" && account) {
+      const permittedMode: Mode =
+        pickedMode === "developer" && account.roles.includes("developer")
+          ? "developer"
+          : "player";
+
+      setMode(permittedMode);
+      setShowIntro(false);
+      sessionStorage.setItem("gamescope-show-intro", "false");
+      setCurrentPage(permittedMode === "player" ? "player" : "dashboard");
+      return;
+    }
+
+    setSteamLoginError(
+      STEAM_LOGIN_ERRORS[result] ?? STEAM_LOGIN_ERRORS.failed
+    );
+    setShowIntro(false);
+    setCurrentPage("login");
   }, [account, authLoading]);
 
   // ------------------------------------------
@@ -412,9 +452,14 @@ function App() {
   const [loginFromIntro, setLoginFromIntro] =
     useState(false);
 
-  // Role picked on the Sign In card, so Forgot Password keeps its color.
-  const [recoveryMode, setRecoveryMode] =
+  // Role picked on the Sign In card, so Sign Up and Forgot Password keep its color.
+  const [signInMode, setSignInMode] =
     useState<Mode>("player");
+
+  // A Steam sign-in error only shows on the visit it came back on
+  useEffect(() => {
+    if (currentPage !== "login") setSteamLoginError("");
+  }, [currentPage]);
 
   // Account-only pages send guests to Login instead of a blank page.
   useEffect(() => {
@@ -450,6 +495,7 @@ function App() {
 
   const [developerAnalysis, setDeveloperAnalysis] =
     useState<GameAnalysis | null>(null);
+
 
   const clearDeveloperAnalysis = () => {
     setDeveloperAnalyzed(false);
@@ -821,7 +867,9 @@ function App() {
     isAdmin,
   };
 
-  const accentValues = ACCENT_VALUES[accentColor];
+  const accentValues =
+    mode === "player" ? MODE_ACCENTS.player : MODE_ACCENTS.developer;
+  const accentColor: AccentColor = mode === "player" ? "green" : "purple";
 
   const activeAnalyzed =
     mode === "player"
@@ -851,11 +899,14 @@ function App() {
           ? "player-mode"
           : "developer-mode"
       }`}
-      data-accent={accentColor}
       style={
         {
           "--accent-color": accentValues.accent,
           "--accent-strong": accentValues.strong,
+          "--accent-hover": accentValues.hover,
+          "--accent-soft": accentValues.soft,
+          "--accent-glow": accentValues.glow,
+          "--accent-rgb": accentValues.rgb,
         } as React.CSSProperties
       }
     >
@@ -911,9 +962,10 @@ function App() {
               darkMode={darkMode}
               mode={mode}
               onLogin={handleLogin}
-              onSignUpClick={() =>
-                setCurrentPage("signup")
-              }
+              onSignUpClick={(selectedMode) => {
+                setSignInMode(selectedMode);
+                setCurrentPage("signup");
+              }}
               onBack={() => {
                 if (loginFromIntro) {
                   setCurrentPage(
@@ -938,8 +990,9 @@ function App() {
 
                 setLoginFromIntro(false);
               }}
+              steamLoginError={steamLoginError}
               onForgotPasswordClick={(selectedMode) => {
-                setRecoveryMode(selectedMode);
+                setSignInMode(selectedMode);
                 setCurrentPage("forgot-password");
               }}
             />
@@ -949,7 +1002,7 @@ function App() {
           {currentPage === "signup" && (
             <SignUp
               darkMode={darkMode}
-              mode={mode}
+              mode={signInMode}
               onSignUp={handleSignUp}
               onBack={() => setCurrentPage("login")}
             />
@@ -959,7 +1012,7 @@ function App() {
           {currentPage === "forgot-password" && (
             <ForgotPassword
               darkMode={darkMode}
-              mode={recoveryMode}
+              mode={signInMode}
               onBack={() => setCurrentPage("login")}
             />
           )}
@@ -968,6 +1021,7 @@ function App() {
           {currentPage === "reset-password" && (
             <ResetPassword
               darkMode={darkMode}
+              mode={mode}
               token={resetToken}
               onBack={() => {
                 setResetToken("");
@@ -1025,7 +1079,7 @@ function App() {
             )}
 
           {/* ANALYTICS */}
-          {currentPage === "analytics" &&
+          {(currentPage === "analytics" || currentPage === "issues") &&
             canUseDeveloper &&
             mode === "developer" && (
               <Analytics
@@ -1033,21 +1087,11 @@ function App() {
                 analyzed={developerAnalyzed}
                 analyzedAppId={developerAppId}
                 analysis={developerAnalysis}
+                onOpenGame={openDeveloperGame}
+                initialTab={currentPage === "issues" ? "issues" : "overview"}
               />
             )}
 
-          {/* ISSUES */}
-          {currentPage === "issues" &&
-            canUseDeveloper &&
-            mode === "developer" && (
-              <Issues
-                {...sharedProps}
-                analyzed={developerAnalyzed}
-                analyzedAppId={developerAppId}
-                analysis={developerAnalysis}
-                onOpenGame={openDeveloperGame}
-              />
-            )}
 
           {/* ADMIN: ORGANIZATION MANAGEMENT */}
           {currentPage === "admin-organizations" &&
@@ -1056,7 +1100,7 @@ function App() {
               <AdminOrganizations
                 {...sharedProps}
                 accentColor={accentColor}
-                setAccentColor={setAccentColor}
+                setAccentColor={() => undefined}
               />
             )}
 
@@ -1076,7 +1120,7 @@ function App() {
             <Settings
               {...sharedProps}
               accentColor={accentColor}
-              setAccentColor={setAccentColor}
+              setAccentColor={() => undefined}
             />
           )}
         </>

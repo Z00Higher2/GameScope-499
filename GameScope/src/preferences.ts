@@ -12,8 +12,6 @@ export type ReviewSort =
 
 export interface Preferences {
   animations: boolean;
-  accentColor: string;
-  compactLayout: boolean;
 
   defaultSentiment: Sentiment;
   defaultSort: ReviewSort;
@@ -22,11 +20,6 @@ export interface Preferences {
   minimumReviewLength: number;
   minimumPlaytime: number;
   minimumIssueMentions: number;
-  issueSentiment: Sentiment;
-
-  defaultPage: "dashboard" | "analytics" | "issues" | "reviews";
-  showSummaryCards: boolean;
-  showCharts: boolean;
 
   reviewLimit: number;
   reviewLanguage: string;
@@ -36,17 +29,11 @@ export interface Preferences {
   exportIssues: boolean;
   exportStatistics: boolean;
 
-  preferredGenres: string[];
   hideOwnedGames: boolean;
-  recommendationPriority: "sentiment" | "quality" | "issues";
-
-  notifications: boolean;
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
   animations: true,
-  accentColor: "purple",
-  compactLayout: false,
 
   defaultSentiment: "all",
   defaultSort: "helpful",
@@ -55,11 +42,6 @@ export const DEFAULT_PREFERENCES: Preferences = {
   minimumReviewLength: 5,
   minimumPlaytime: 0,
   minimumIssueMentions: 3,
-  issueSentiment: "negative",
-
-  defaultPage: "dashboard",
-  showSummaryCards: true,
-  showCharts: true,
 
   reviewLimit: 500,
   reviewLanguage: "english",
@@ -69,14 +51,18 @@ export const DEFAULT_PREFERENCES: Preferences = {
   exportIssues: true,
   exportStatistics: true,
 
-  preferredGenres: [],
   hideOwnedGames: false,
-  recommendationPriority: "quality",
-
-  notifications: false,
 };
 
 export const SETTINGS_KEY = "gamescope-settings";
+
+/*
+ * Settings > Animations. Off turns every animation and transition off
+ * site-wide, so pages and results just appear.
+ */
+export function applyMotionPreference(enabled: boolean) {
+  document.documentElement.classList.toggle("no-motion", !enabled);
+}
 
 export function loadPreferences(): Preferences {
   try {

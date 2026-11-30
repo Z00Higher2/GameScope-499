@@ -37,7 +37,7 @@
 
 /* =========================================================
    ACCENT COLORS
-   Selected using data-accent on .app-container
+   Set from the mode in App.tsx (green for players, purple for developers)
 ========================================================= */
 
 /* Default accent */
@@ -48,27 +48,6 @@
   --accent-soft: rgba(139, 92, 246, 0.12);
 }
 
-/* Purple */
-.app-container[data-accent="purple"] {
-  --accent-color: #8b5cf6;
-  --accent-hover: #7c3aed;
-  --accent-soft: rgba(139, 92, 246, 0.12);
-  --accent-rgb: 139, 92, 246;
-}
-
-.app-container[data-accent="blue"] {
-  --accent-color: #3b82f6;
-  --accent-hover: #2563eb;
-  --accent-soft: rgba(59, 130, 246, 0.12);
-  --accent-rgb: 59, 130, 246;
-}
-
-.app-container[data-accent="green"] {
-  --accent-color: #22c55e;
-  --accent-hover: #16a34a;
-  --accent-soft: rgba(34, 197, 94, 0.12);
-  --accent-rgb: 34, 197, 94;
-}
 
 
 /* =========================================================
@@ -129,6 +108,27 @@ textarea:focus-visible,
 select:focus-visible {
   outline: 2px solid var(--accent-color, #8b5cf6);
   outline-offset: 3px;
+}
+
+/* Settings > Animations off: no motion anywhere, pages just appear.
+   Animations still run, but instantly, so anything that fades in lands
+   on its visible end state instead of staying hidden. */
+.no-motion *,
+.no-motion *::before,
+.no-motion *::after {
+  animation-duration: 0.001ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0s !important;
+  transition-delay: 0s !important;
+  scroll-behavior: auto !important;
+}
+
+/* Sections that normally fade in on scroll are just there */
+.no-motion .scroll-reveal {
+  opacity: 1 !important;
+  transform: none !important;
+  filter: none !important;
 }
 
 /* =========================================================

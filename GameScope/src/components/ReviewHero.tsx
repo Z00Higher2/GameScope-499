@@ -33,12 +33,19 @@ const TRENDING_SLOTS = 3;
 
 // Most-searched first, topped up with the fallbacks (0 searches once
 // the counts have loaded, no count if they couldn't load)
-function rankCards(trending: CardGame[], loaded: boolean): CardGame[] {
+function rankCards(
+  trending: CardGame[],
+  loaded: boolean,
+  hidden: string[] = []
+): CardGame[] {
+  const shown = trending.filter((game) => !hidden.includes(game.appId));
   const fill = FALLBACK_GAMES.filter(
-    (fallback) => !trending.some((game) => game.appId === fallback.appId)
+    (fallback) =>
+      !hidden.includes(fallback.appId) &&
+      !shown.some((game) => game.appId === fallback.appId)
   ).map((fallback) => ({ ...fallback, searches: loaded ? 0 : null }));
 
-  return [...trending, ...fill].slice(0, TRENDING_SLOTS);
+  return [...shown, ...fill].slice(0, TRENDING_SLOTS);
 }
 
 // ==================================================
@@ -230,7 +237,6 @@ function TrendingCard({
 
 interface ReviewHeroProps {
   mode: Mode;
-  announcement: string;
   searchValue: string;
   onSearchChange: (value: string) => void;
   // Results to list; pass none once a game is picked
@@ -243,11 +249,12 @@ interface ReviewHeroProps {
   buttonLabel: string;
   buttonDisabled?: boolean;
   links: { label: string; onClick: () => void }[];
+  // App IDs to leave off the trending cards (Settings > Hide games I already own)
+  hiddenAppIds?: string[];
 }
 
 function ReviewHero({
   mode,
-  announcement,
   searchValue,
   onSearchChange,
   results,
@@ -259,27 +266,32 @@ function ReviewHero({
   buttonLabel,
   buttonDisabled = false,
   links,
+  hiddenAppIds = [],
 }: ReviewHeroProps) {
   const [activeResult, setActiveResult] = useState(-1);
   const [dismissed, setDismissed] = useState(false);
-  const [cards, setCards] = useState<CardGame[]>(() => rankCards([], false));
+  const [cards, setCards] = useState<CardGame[]>(() =>
+    rankCards([], false, hiddenAppIds)
+  );
+  const hiddenKey = hiddenAppIds.join(",");
 
   useEffect(() => {
     setActiveResult(-1);
     setDismissed(false);
   }, [results]);
 
-  // The most-searched game takes the middle card; reloads after each search
+  // The most-searched game takes the middle card; reloads after each search.
+  // With games to skip, fetch extra so the three cards stay full.
   const loadTrending = (signal?: AbortSignal) =>
-    getTrending(TRENDING_SLOTS, signal)
-      .then((trending) => setCards(rankCards(trending, true)))
+    getTrending(hiddenAppIds.length ? 20 : TRENDING_SLOTS, signal)
+      .then((trending) => setCards(rankCards(trending, true, hiddenAppIds)))
       .catch(() => undefined);
 
   useEffect(() => {
     const controller = new AbortController();
     void loadTrending(controller.signal);
     return () => controller.abort();
-  }, []);
+  }, [hiddenKey]);
 
   // Picking a search result counts as one search (clicking a card doesn't)
   const pick = (game: SearchGame) => {
@@ -345,11 +357,6 @@ function ReviewHero({
 
       <div className="ph-hero-inner">
         <div className="ph-hero-copy">
-          <p className="ph-announce">
-            <span className="ph-announce-tag">NEW</span>
-            {announcement}
-          </p>
-
           <h1 className="ph-title">GAMESCOPE</h1>
           <p className="ph-subtitle">REVIEW TRACKER</p>
 
@@ -426,13 +433,15 @@ function ReviewHero({
             )}
           </p>
 
-          <div className="ph-links">
-            {links.map((link) => (
-              <button type="button" key={link.label} onClick={link.onClick}>
-                {link.label}
-              </button>
-            ))}
-          </div>
+          {links.length > 0 && (
+            <div className="ph-links">
+              {links.map((link) => (
+                <button type="button" key={link.label} onClick={link.onClick}>
+                  {link.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="ph-trending" aria-label="Most searched games">

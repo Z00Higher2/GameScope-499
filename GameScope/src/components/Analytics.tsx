@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   BarChart,
   Bar,
@@ -12,393 +12,95 @@ import {
   PieChart,
   Pie,
   Cell,
-  Legend,
 } from "recharts";
 
 import Navbar from "./Navbar";
+import Issues from "./Issues";
+import type { IssuesTab } from "./Issues";
+import GameThumb from "./GameThumb";
 import type { GameAnalysis } from "../api";
-import "./Dashboard.css";
+// Still loaded for the Dashboard, My Library, Issues and navbar classes it styles
 import "./Analytics.css";
+import "./AnalyticsPage.css";
 import type { Page, Mode } from "../type";
 
-/* =========================================================
-   Analytics Props
-========================================================= */
+export type AnalyticsTab = "overview" | "issues" | "patches" | "compare";
 
 interface AnalyticsProps {
   darkMode: boolean;
   setDarkMode: React.Dispatch<React.SetStateAction<boolean>>;
   currentPage: Page;
-  setCurrentPage: React.Dispatch<
-      React.SetStateAction<Page>
-    >;  
+  setCurrentPage: React.Dispatch<React.SetStateAction<Page>>;
   mode: Mode;
-
   setMode: React.Dispatch<React.SetStateAction<Mode>>;
   isLoggedIn?: boolean;
   accountEmail?: string;
   onLogout?: () => void;
-  /*
-    APP STATE
-
-    analyzed:
-      false = no game analyzed yet (show a prompt to use the Dashboard)
-      true  = show analytics for analyzed game
-
-    analyzedAppId:
-      App ID entered by the user on Dashboard
-
-    analysis:
-      Results from the GameScope API for the analyzed game
-  */
   analyzed: boolean;
   analyzedAppId: string;
   analysis: GameAnalysis | null;
   onLogoClick: () => void;
   isAdmin?: boolean;
-
-
+  // Opens a game picked from Compare games (the old Issues page did this)
+  onOpenGame: (appId: string) => Promise<void>;
+  initialTab?: AnalyticsTab;
 }
 
-/* =========================================================
-   Custom Chart Tooltip
-========================================================= */
+const TABS: { id: AnalyticsTab; label: string }[] = [
+  { id: "overview", label: "Overview" },
+  { id: "issues", label: "Issues" },
+  { id: "patches", label: "Patch impact" },
+  { id: "compare", label: "Compare games" },
+];
 
-function GameTooltip({
+const ISSUE_TABS: Record<Exclude<AnalyticsTab, "overview">, IssuesTab> = {
+  issues: "game",
+  patches: "patches",
+  compare: "compare",
+};
+
+function describeQuality(score: number): string {
+  if (score >= 65) return "High quality";
+  if (score >= 40) return "Good quality";
+  return "Mixed quality";
+}
+
+function ChartTooltip({
   active,
   payload,
   label,
 }: {
   active?: boolean;
-  payload?: Array<{
-    name?: string;
-    value?: number | string;
-    color?: string;
-  }>;
+  payload?: Array<{ name?: string; value?: number | string; color?: string }>;
   label?: string;
 }) {
-  if (!active || !payload || payload.length === 0) {
-    return null;
-  }
+  if (!active || !payload || payload.length === 0) return null;
 
   return (
-    <div className="game-tooltip">
-      <span className="tooltip-label">{label}</span>
-
-      <div className="tooltip-values">
-        {payload.map((entry, index) => (
-          <div className="tooltip-row" key={`${entry.name}-${index}`}>
-            <span
-              className="tooltip-dot"
-              style={{
-                background: entry.color || "#8b5cf6",
-              }}
-            />
-
-            <span className="tooltip-name">
-              {entry.name}
-            </span>
-
-            <strong>
-              {typeof entry.value === "number"
-                ? entry.value.toLocaleString()
-                : entry.value}
-            </strong>
-          </div>
-        ))}
-      </div>
+    <div className="an-tooltip">
+      {label && <span className="an-tooltip-label">{label}</span>}
+      {payload.map((entry, index) => (
+        <div className="an-tooltip-row" key={`${entry.name}-${index}`}>
+          <span className="an-tooltip-dot" style={{ background: entry.color }} />
+          <span>{entry.name}</span>
+          <strong>
+            {typeof entry.value === "number"
+              ? entry.value.toLocaleString()
+              : entry.value}
+          </strong>
+        </div>
+      ))}
     </div>
   );
 }
-
-/* =========================================================
-   Scroll Reveal
-========================================================= */
-
-function Reveal({
-  children,
-  delay = 0,
-}: {
-  children: React.ReactNode;
-  delay?: number;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [visible, setVisible] = useState(false);
-
-  useEffect(() => {
-    const element = ref.current;
-
-    if (!element) {
-      return;
-    }
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        setVisible(entry.isIntersecting);
-      },
-      {
-        threshold: 0.15,
-      }
-    );
-
-    observer.observe(element);
-
-    return () => {
-      observer.disconnect();
-    };
-  }, []);
-
-  return (
-    <div
-      ref={ref}
-      className={`scroll-reveal ${
-        visible ? "scroll-reveal-visible" : ""
-      }`}
-      style={{
-        transitionDelay: `${delay}ms`,
-      }}
-    >
-      {children}
-    </div>
-  );
-}
-
-/* =========================================================
-   Animated Number
-========================================================= */
-
-function AnimatedNumber({
-  value,
-  duration = 1200,
-}: {
-  value: number;
-  duration?: number;
-}) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const [displayValue, setDisplayValue] = useState(0);
-  const [started, setStarted] = useState(false);
-
-  useEffect(() => {
-    const element = ref.current;
-
-    if (!element) {
-      return;
-    }
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting && !started) {
-          setStarted(true);
-        }
-      },
-      {
-        threshold: 0.3,
-      }
-    );
-
-    observer.observe(element);
-
-    return () => {
-      observer.disconnect();
-    };
-  }, [started]);
-
-  useEffect(() => {
-    if (!started) {
-      return;
-    }
-
-    let animationFrame: number;
-    const startTime = performance.now();
-
-    const animate = (currentTime: number) => {
-      const elapsed = currentTime - startTime;
-      const progress = Math.min(elapsed / duration, 1);
-
-      const easeOut = 1 - Math.pow(1 - progress, 3);
-      const currentValue = Math.floor(easeOut * value);
-
-      setDisplayValue(currentValue);
-
-      if (progress < 1) {
-        animationFrame = requestAnimationFrame(animate);
-      } else {
-        setDisplayValue(value);
-      }
-    };
-
-    animationFrame = requestAnimationFrame(animate);
-
-    return () => {
-      cancelAnimationFrame(animationFrame);
-    };
-  }, [started, value, duration]);
-
-  return (
-    <span ref={ref}>
-      {displayValue.toLocaleString()}
-    </span>
-  );
-}
-
-/* =========================================================
-   Donut Center Number
-========================================================= */
-
-/*
-  The donut hole is ~132px wide, so long numbers must be shortened.
-
-    1,284      -> "1,284"
-    99,999     -> "99,999"
-    100,000    -> "100K"
-    1,250,000  -> "1.3M"
-*/
-function formatCenterTotal(value: number): string {
-  if (value >= 100000) {
-    return new Intl.NumberFormat("en-US", {
-      notation: "compact",
-      maximumFractionDigits: 1,
-    }).format(value);
-  }
-
-  return value.toLocaleString();
-}
-
-/* =========================================================
-   Analytics Data
-========================================================= */
-
-interface AnalyticsData {
-  gameName: string;
-  displayedAppId: string;
-
-  totalReviews: number;
-  positiveReviews: number;
-  negativeReviews: number;
-  positivePercentage: number;
-  negativePercentage: number;
-  averagePlaytime: number;
-  averageHelpfulVotes: number;
-
-  sentimentTrend: {
-    period: string;
-    positive: number;
-    negative: number;
-  }[];
-
-  issueFrequency: { issue: string; reports: number }[];
-
-  playtimeDistribution: { range: string; reviews: number }[];
-
-  playtimeRecommendation: {
-    range: string;
-    recommended: number;
-    notRecommended: number;
-  }[];
-
-  reviewQuality: number;
-
-  reliabilityData: { name: string; value: number }[];
-
-  positiveTopics: { topic: string; mentions: number }[];
-  negativeTopics: { topic: string; mentions: number }[];
-
-  mostHelpfulReviews: {
-    reviewNumber: number;
-    sentiment: "Positive" | "Negative";
-    helpfulVotes: number;
-    text: string;
-  }[];
-
-  analysisSummary: string;
-
-  keyInsights: {
-    label: string;
-    tone: "positive" | "negative";
-    text: string;
-  }[];
-}
-
-/*
-  LIVE DATA
-
-  Maps the GameScope API response (calculated in
-  GameReview/analysis.py) to the values the charts use.
-*/
-
-function analyticsFromApi(analysis: GameAnalysis): AnalyticsData {
-  const { summary } = analysis;
-
-  return {
-    gameName: analysis.game.name,
-    displayedAppId: analysis.game.appId,
-
-    totalReviews: summary.totalReviews,
-    positiveReviews: summary.positiveReviews,
-    negativeReviews: summary.negativeReviews,
-    positivePercentage: summary.positivePercentage,
-    negativePercentage: summary.negativePercentage,
-    averagePlaytime: summary.averagePlaytime,
-    averageHelpfulVotes: summary.averageHelpfulVotes,
-
-    sentimentTrend: analysis.sentimentTrend,
-
-    // Topics mentioned most in reviews that don't recommend the game
-    issueFrequency: analysis.negativeTopics.map((topic) => ({
-      issue: topic.topic,
-      reports: topic.mentions,
-    })),
-
-    playtimeDistribution: analysis.playtimeDistribution,
-    playtimeRecommendation: analysis.playtimeRecommendation,
-
-    reviewQuality: summary.reviewQuality,
-    reliabilityData: analysis.reliability,
-
-    positiveTopics: analysis.positiveTopics,
-    negativeTopics: analysis.negativeTopics,
-
-    mostHelpfulReviews: analysis.mostHelpfulReviews,
-    analysisSummary: analysis.analysisSummary,
-    keyInsights: analysis.keyInsights,
-  };
-}
-
-/*
-  Review quality rating (same cutoffs as GameReview/analysis.py)
-*/
-
-function describeQuality(score: number) {
-  if (score >= 65) {
-    return {
-      label: "HIGH QUALITY",
-      text: "Most reviews give detailed, useful feedback.",
-    };
-  }
-
-  if (score >= 40) {
-    return {
-      label: "GOOD QUALITY",
-      text: "Most reviews provide useful feedback for analysis.",
-    };
-  }
-
-  return {
-    label: "MIXED QUALITY",
-    text: "Many reviews are short or haven't collected helpful votes yet.",
-  };
-}
-
-/* =========================================================
-   Analytics
-========================================================= */
 
 function Analytics({
   darkMode,
   setDarkMode,
   currentPage,
   setCurrentPage,
-  analyzed: analyzedProp,
+  analyzed,
+  analyzedAppId,
   analysis,
   onLogoClick,
   mode,
@@ -407,1455 +109,317 @@ function Analytics({
   accountEmail = "",
   onLogout,
   isAdmin = false,
+  onOpenGame,
+  initialTab = "overview",
 }: AnalyticsProps) {
-  /* =========================================================
-     DATA
-  ========================================================= */
+  const [tab, setTab] = useState<AnalyticsTab>(initialTab);
+  const [topicView, setTopicView] = useState<"complaints" | "praise">(
+    "complaints"
+  );
 
-  /*
-    Analytics only shows real results. If no game has been
-    analyzed yet, send the user back to the Dashboard.
-  */
+  useEffect(() => {
+    setTab(initialTab);
+  }, [initialTab]);
 
-  if (!analyzedProp || !analysis) {
-    return (
-      <div className={`analytics-page ${darkMode ? "dark-mode" : ""}`}>
-        
-        <Navbar
-          darkMode={darkMode}
-          setDarkMode={setDarkMode}
-          currentPage={currentPage}
-          setCurrentPage={setCurrentPage}
-          onLogoClick={onLogoClick}
-          mode={mode}
-          setMode={setMode}
-          isLoggedIn={isLoggedIn}
-          accountEmail={accountEmail}
-          onLogout={onLogout}
-          isAdmin={isAdmin}
-        />
+  const hasGame = analyzed && Boolean(analysis);
+  const isDeveloper = mode === "developer";
 
-
-        <main className="analytics-main">
-          <Reveal>
-            <header className="analytics-hero">
-              <div className="hero-content">
-                <div className="hero-eyebrow">
-                  <span className="status-dot" />
-                  GAMESCOPE
-                </div>
-
-                <h1>Game Analytics</h1>
-
-                <p>
-                  Explore detailed statistics and patterns found in player
-                  feedback.
-                </p>
-              </div>
-
-              <div className="hero-status">
-                <span className="hero-status-label">DATA STATUS</span>
-                <strong>NO GAME ANALYZED</strong>
-                <span className="hero-status-line" />
-              </div>
-            </header>
-          </Reveal>
-
-          <Reveal delay={100}>
-            <section className="analysis-summary demo-summary">
-              <div className="summary-icon">i</div>
-
-              <div className="summary-content">
-                <span className="summary-label">NO ANALYSIS YET</span>
-
-                <p>
-                  Go back to the Dashboard and analyze a Steam game to see
-                  its analytics here.
-                </p>
-              </div>
-
-              <button
-                className="reanalyze-button"
-                onClick={() => setCurrentPage("dashboard")}
-              >
-                GO TO DASHBOARD
-              </button>
-            </section>
-          </Reveal>
-        </main>
-      </div>
-    );
-  }
-
-  const data = analyticsFromApi(analysis);
-
-  const {
-    gameName,
-    displayedAppId,
-    totalReviews,
-    positiveReviews,
-    negativeReviews,
-    positivePercentage,
-    negativePercentage,
-    averagePlaytime,
-    averageHelpfulVotes,
-    sentimentTrend,
-    issueFrequency,
-    playtimeDistribution,
-    playtimeRecommendation,
-    reviewQuality,
-    reliabilityData,
-    positiveTopics,
-    negativeTopics,
-    mostHelpfulReviews,
-    analysisSummary,
-    keyInsights,
-  } = data;
-
-  /* =========================================================
-     RECOMMENDATION BREAKDOWN
-  ========================================================= */
-
-  const recommendationData = [
-    {
-      name: "Recommended",
-      value: positiveReviews,
-    },
-    {
-      name: "Not Recommended",
-      value: negativeReviews,
-    },
-  ];
-
-  const qualityRating = describeQuality(reviewQuality);
-
-  /* =========================================================
-     CHART COLORS
-  ========================================================= */
-
-  const chartColors = {
-    positive: "#22c55e",
-    negative: "#ef4444",
-    primary: "#8b5cf6",
-    secondary: "#6366f1",
-    warning: "#f59e0b",
-    cyan: "#06b6d4",
+  // One accent per mode; "not recommended" is a neutral grey
+  const colors = {
+    accent: darkMode
+      ? isDeveloper ? "#afa9ec" : "#5dcaa5"
+      : isDeveloper ? "#7f77dd" : "#1d9e75",
+    accentSoft: isDeveloper ? "#cecbf6" : "#9fe1cb",
+    neutral: darkMode ? "#5f5e5a" : "#c9c7c0",
+    grid: darkMode ? "rgba(255,255,255,0.07)" : "rgba(15,23,42,0.07)",
+    text: darkMode ? "#a1a1aa" : "#737373",
   };
 
-  const chartGrid = darkMode
-    ? "rgba(255,255,255,0.07)"
-    : "rgba(15,23,42,0.08)";
-
-  const chartText = darkMode
-    ? "#a1a1aa"
-    : "#64748b";
-
-  /* =========================================================
-     RENDER
-  ========================================================= */
-
-  return (
-    <div className={`analytics-page ${darkMode ? "dark-mode" : ""}`}>
-      
-      <Navbar
-        darkMode={darkMode}
-        setDarkMode={setDarkMode}
-        currentPage={currentPage}
-        setCurrentPage={setCurrentPage}
-        onLogoClick={onLogoClick}
-        mode={mode}
-        setMode={setMode}
-        isLoggedIn={isLoggedIn}
-        accountEmail={accountEmail}
-        onLogout={onLogout}
-      />
-
-
-      <main className="analytics-main">
-
-        {/* =================================================
-            GAME HUD HEADER
-        ================================================= */}
-
-        <Reveal>
-          <header className="analytics-hero">
-
-            <div className="hero-content">
-
-              <div className="hero-eyebrow">
-                <span className="status-dot" />
-                GAMESCOPE // PLAYER TELEMETRY
-              </div>
-
-              <h1>Game Analytics</h1>
-
-              <p>
-                Explore detailed statistics and patterns found in player
-                feedback.
-              </p>
-
-            </div>
-
-            <div className="hero-status">
-              <span className="hero-status-label">
-                DATA STATUS
-              </span>
-
-              <strong>LIVE ANALYSIS</strong>
-
-              <span className="hero-status-line" />
-            </div>
-
-          </header>
-        </Reveal>
-
-        {/* =================================================
-            ANALYZED GAME STATUS
-        ================================================= */}
-
-          <Reveal delay={100}>
-            <section className="game-status">
-
-              <div className="game-icon">
-                🎮
-              </div>
-
-              <div className="game-status-info">
-                <span className="status-label">
-                  CURRENT SESSION
-                </span>
-
-                <h2>
-                  {gameName}
-                </h2>
-
-                <p>
-                  STEAM APP ID:{" "}
-                  <strong>{displayedAppId}</strong>
-                </p>
-              </div>
-
-              <div className="analysis-status">
-                <span className="status-badge">
-                  ● ANALYZED
-                </span>
-
-                <small className="analyzed-time">
-                  SESSION ACTIVE
-                </small>
-              </div>
-
-            </section>
-          </Reveal>
-
-        {/* =================================================
-            SUMMARY STATISTICS
-        ================================================= */}
-
-        <Reveal delay={150}>
-          <section className="stats-grid">
-
-            <div className="stat-card stat-purple">
-
-              <span className="stat-icon">
-                ◈
-              </span>
-
-              <span className="stat-label">
-                TOTAL REVIEWS
-              </span>
-
-              <strong>
-                <AnimatedNumber
-                  value={totalReviews}
-                />
-              </strong>
-
-              <small>
-                Analyzed reviews
-              </small>
-
-              <div className="stat-bar">
-                <div
-                  className="stat-bar-fill"
-                  style={{ width: "86%" }}
-                />
-              </div>
-
-            </div>
-
-            <div className="stat-card stat-green">
-
-              <span className="stat-icon">
-                ✓
-              </span>
-
-              <span className="stat-label">
-                AVG. PLAYTIME
-              </span>
-
-              <strong>
-                <AnimatedNumber
-                  value={averagePlaytime}
-                />
-                <small className="unit">
-                  H
-                </small>
-              </strong>
-
-              <small>
-                Average player playtime
-              </small>
-
-              <div className="stat-bar">
-                <div
-                  className="stat-bar-fill"
-                  style={{ width: "72%" }}
-                />
-              </div>
-
-            </div>
-
-            <div className="stat-card stat-cyan">
-
-              <span className="stat-icon">
-                ★
-              </span>
-
-              <span className="stat-label">
-                HELPFUL VOTES
-              </span>
-
-              <strong>
-                <AnimatedNumber
-                  value={averageHelpfulVotes}
-                />
-              </strong>
-
-              <small>
-                Average per review
-              </small>
-
-              <div className="stat-bar">
-                <div
-                  className="stat-bar-fill"
-                  style={{ width: "58%" }}
-                />
-              </div>
-
-            </div>
-
-          </section>
-        </Reveal>
-
-        {/* =================================================
-            ANALYSIS SUMMARY
-        ================================================= */}
-
-        <Reveal delay={200}>
-          <section className="analysis-summary">
-
-            <div className="summary-icon">
-              !
-            </div>
-
-            <div className="summary-content">
-              <span className="summary-label">
-                MISSION INTEL
-              </span>
-
-              <p>
-                {analysisSummary}
-              </p>
-            </div>
-
-            <button
-              className="reanalyze-button"
-              onClick={() => setCurrentPage("dashboard")}
-            >
-              ← DASHBOARD
-            </button>
-
-          </section>
-        </Reveal>
-
-        {/* =================================================
-            SENTIMENT OVERVIEW
-        ================================================= */}
-
-        <Reveal delay={100}>
-          <div className="dashboard-card chart-card">
-
-            <div className="card-header game-card-header">
-
-              <div>
-                <span className="chart-kicker">
-                  PLAYER METRICS // 01
-                </span>
-
-                <h2>
-                  Sentiment Overview
-                </h2>
-
-                <p>
-                  Overall recommendation distribution.
-                </p>
-              </div>
-
-              <span className="chart-badge positive-badge">
-                {positivePercentage}% POSITIVE
-              </span>
-
-            </div>
-
-            <div className="chart-container pie-chart-container">
-
-              <ResponsiveContainer
-                width="100%"
-                height={340}
-              >
-                <PieChart>
-
-                  <Pie
-                    data={recommendationData}
-                    dataKey="value"
-                    nameKey="name"
-                    cx="50%"
-                    cy={150}
-                    outerRadius={112}
-                    innerRadius={66}
-                    paddingAngle={4}
-                    label
-                    animationDuration={1400}
-                    stroke="none"
-                  >
-                    <Cell fill={chartColors.positive} />
-                    <Cell fill={chartColors.negative} />
-                  </Pie>
-
-                  <Tooltip
-                    content={<GameTooltip />}
-                  />
-
-                  <Legend
-                    verticalAlign="bottom"
-                    height={30}
-                  />
-
-                </PieChart>
-              </ResponsiveContainer>
-
-              <div className="pie-center-label">
-                <span>TOTAL</span>
-                <strong
-                  title={totalReviews.toLocaleString()}
-                  style={{
-                    whiteSpace: "nowrap",
-                    fontSize:
-                      formatCenterTotal(totalReviews).length > 5
-                        ? 19
-                        : 23,
-                  }}
-                >
-                  {formatCenterTotal(totalReviews)}
-                </strong>
-                <small>REVIEWS</small>
-              </div>
-
-            </div>
-
+  const navbar = (
+    <Navbar
+      darkMode={darkMode}
+      setDarkMode={setDarkMode}
+      currentPage={currentPage}
+      setCurrentPage={setCurrentPage}
+      onLogoClick={onLogoClick}
+      mode={mode}
+      setMode={setMode}
+      isLoggedIn={isLoggedIn}
+      accountEmail={accountEmail}
+      onLogout={onLogout}
+      isAdmin={isAdmin}
+    />
+  );
+
+  const renderOverview = () => {
+    if (!hasGame || !analysis) {
+      return (
+        <section className="an-card an-empty">
+          <strong>No game analyzed yet</strong>
+          <p>
+            Analyze a Steam game on the Dashboard to see its analytics.
+            Compare games works without one.
+          </p>
+          <button type="button" onClick={() => setCurrentPage("dashboard")}>
+            Go to Dashboard
+          </button>
+        </section>
+      );
+    }
+
+    const { summary } = analysis;
+    const recommendation = [
+      { name: "Recommended", value: summary.positiveReviews },
+      { name: "Not recommended", value: summary.negativeReviews },
+    ];
+    const topics = (
+      topicView === "complaints" ? analysis.negativeTopics : analysis.positiveTopics
+    )
+      .slice(0, 6)
+      .map((topic) => ({ topic: topic.topic, mentions: topic.mentions }));
+
+    return (
+      <>
+        {/* KEY NUMBERS */}
+        <section className="an-kpis">
+          <div className="an-kpi">
+            <span>Reviews analyzed</span>
+            <strong>{summary.totalReviews.toLocaleString()}</strong>
           </div>
-        </Reveal>
-
-        {/* =================================================
-            SENTIMENT TREND
-        ================================================= */}
-
-        <Reveal delay={150}>
-          <div className="dashboard-card chart-card">
-
-            <div className="card-header game-card-header">
-
-              <div>
-                <span className="chart-kicker">
-                  PLAYER TELEMETRY // 02
-                </span>
-
-                <h2>
-                  Sentiment Trend
-                </h2>
-
-                <p>
-                  {sentimentTrend.length > 0
-                    ? "Changes in positive and negative feedback across the analyzed data."
-                    : "No review dates yet. Re-analyze the game from the Dashboard to collect them."}
-                </p>
-              </div>
-
-              <span className="chart-badge telemetry-badge">
-                LIVE TREND
-              </span>
-
+          <div className="an-kpi">
+            <span>Recommended</span>
+            <strong>{summary.positivePercentage}%</strong>
+            <div className="an-bar">
+              <div style={{ width: `${summary.positivePercentage}%` }} />
             </div>
+          </div>
+          <div className="an-kpi">
+            <span>Average playtime</span>
+            <strong>{summary.averagePlaytime.toLocaleString()} hrs</strong>
+          </div>
+          <div className="an-kpi">
+            <span>Review quality</span>
+            <strong>{summary.reviewQuality}</strong>
+            <small>{describeQuality(summary.reviewQuality)}</small>
+          </div>
+        </section>
 
-            <div className="chart-container">
+        {/* SUMMARY */}
+        {(analysis.analysisSummary || analysis.keyInsights.length > 0) && (
+          <section className="an-card an-summary">
+            <span className="an-label">SUMMARY</span>
+            <p>{analysis.analysisSummary}</p>
+            {analysis.keyInsights.length > 0 && (
+              <ul className="an-insights">
+                {analysis.keyInsights.slice(0, 4).map((insight) => (
+                  <li key={insight.label} className={insight.tone}>
+                    <strong>{insight.label}</strong> {insight.text}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
 
-              <ResponsiveContainer
-                width="100%"
-                height={340}
-              >
-                <LineChart
-                  data={sentimentTrend}
-                  margin={{
-                    top: 20,
-                    right: 20,
-                    left: 0,
-                    bottom: 10,
-                  }}
-                >
-                  <CartesianGrid
-                    strokeDasharray="4 6"
-                    stroke={chartGrid}
-                    vertical={false}
-                  />
-
-                  <XAxis
-                    dataKey="period"
-                    stroke={chartText}
-                    tick={{
-                      fill: chartText,
-                      fontSize: 12,
-                    }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-
-                  <YAxis
-                    stroke={chartText}
-                    tick={{
-                      fill: chartText,
-                      fontSize: 12,
-                    }}
-                    axisLine={false}
-                    tickLine={false}
-                    domain={[0, 100]}
-                    tickFormatter={(value) => `${value}%`}
-                  />
-
-                  <Tooltip
-                    content={<GameTooltip />}
-                  />
-
-                  <Legend />
-
-                  <Line
-                    type="monotone"
-                    dataKey="positive"
-                    name="Positive %"
-                    stroke={chartColors.positive}
-                    strokeWidth={4}
-                    dot={{
-                      r: 5,
-                      fill: chartColors.positive,
-                      strokeWidth: 2,
-                    }}
-                    activeDot={{
-                      r: 8,
-                    }}
-                    animationDuration={1400}
-                  />
-
-                  <Line
-                    type="monotone"
-                    dataKey="negative"
-                    name="Negative %"
-                    stroke={chartColors.negative}
-                    strokeWidth={4}
-                    dot={{
-                      r: 5,
-                      fill: chartColors.negative,
-                      strokeWidth: 2,
-                    }}
-                    activeDot={{
-                      r: 8,
-                    }}
-                    animationDuration={1400}
-                    animationBegin={200}
-                  />
-
+        {/* CHARTS */}
+        <div className="an-grid">
+          <section className="an-card an-wide">
+            <div className="an-card-head">
+              <h2>Sentiment over time</h2>
+              <div className="an-legend">
+                <span><i style={{ background: colors.accent }} />Recommended</span>
+                <span><i style={{ background: colors.neutral }} />Not recommended</span>
+              </div>
+            </div>
+            <div className="an-chart">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={analysis.sentimentTrend} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
+                  <CartesianGrid stroke={colors.grid} vertical={false} />
+                  <XAxis dataKey="period" tick={{ fill: colors.text, fontSize: 12 }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fill: colors.text, fontSize: 12 }} axisLine={false} tickLine={false} />
+                  <Tooltip content={<ChartTooltip />} />
+                  <Line type="monotone" dataKey="positive" name="Recommended" stroke={colors.accent} strokeWidth={2.5} dot={false} />
+                  <Line type="monotone" dataKey="negative" name="Not recommended" stroke={colors.neutral} strokeWidth={2.5} dot={false} />
                 </LineChart>
               </ResponsiveContainer>
-
             </div>
+          </section>
 
-          </div>
-        </Reveal>
-
-        {/* =================================================
-            TOP ISSUES
-        ================================================= */}
-
-        <Reveal delay={200}>
-          <div className="dashboard-card chart-card">
-
-            <div className="card-header game-card-header">
-
-              <div>
-                <span className="chart-kicker">
-                  COMBAT LOG // 03
-                </span>
-
-                <h2>
-                  Top Issues
-                </h2>
-
-                <p>
-                  Problems mentioned most frequently in
-                  player feedback.
-                </p>
-              </div>
-
-              <span className="chart-badge danger-badge">
-                ISSUE DETECTION
-              </span>
-
+          <section className="an-card">
+            <div className="an-card-head">
+              <h2>Recommended</h2>
             </div>
-
-            <div className="chart-container">
-
-              <ResponsiveContainer
-                width="100%"
-                height={360}
-              >
-                <BarChart
-                  data={issueFrequency}
-                  margin={{
-                    top: 20,
-                    right: 20,
-                    left: 0,
-                    bottom: 10,
-                  }}
-                >
-                  <CartesianGrid
-                    strokeDasharray="4 6"
-                    stroke={chartGrid}
-                    vertical={false}
-                  />
-
-                  <XAxis
-                    dataKey="issue"
-                    stroke={chartText}
-                    tick={{
-                      fill: chartText,
-                      fontSize: 12,
-                    }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-
-                  <YAxis
-                    stroke={chartText}
-                    tick={{
-                      fill: chartText,
-                      fontSize: 12,
-                    }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-
-                  <Tooltip
-                    content={<GameTooltip />}
-                  />
-
-                  <Bar
-                    dataKey="reports"
-                    name="Reports"
-                    fill={chartColors.primary}
-                    radius={[8, 8, 2, 2]}
-                    animationDuration={1400}
-                  />
-
-                </BarChart>
-              </ResponsiveContainer>
-
-            </div>
-
-          </div>
-        </Reveal>
-
-        {/* =================================================
-            TWO-COLUMN ANALYTICS
-        ================================================= */}
-
-        <section className="dashboard-content">
-
-          {/* =================================================
-              PLAYER PLAYTIME
-          ================================================= */}
-
-          <Reveal delay={100}>
-            <div className="dashboard-card chart-card">
-
-              <div className="card-header game-card-header">
-
-                <div>
-                  <span className="chart-kicker">
-                    PLAYER PROFILE // 04
-                  </span>
-
-                  <h2>
-                    Player Playtime
-                  </h2>
-
-                  <p>
-                    Distribution of reviews by player
-                    experience.
-                  </p>
-                </div>
-
-              </div>
-
-              <div className="chart-container">
-
-                <ResponsiveContainer
-                  width="100%"
-                  height={320}
-                >
-                  <BarChart
-                    data={playtimeDistribution}
-                    margin={{
-                      top: 20,
-                      right: 15,
-                      left: 0,
-                      bottom: 10,
-                    }}
+            <div className="an-chart an-donut">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={recommendation}
+                    dataKey="value"
+                    nameKey="name"
+                    innerRadius="68%"
+                    outerRadius="92%"
+                    stroke="none"
+                    startAngle={90}
+                    endAngle={-270}
                   >
-                    <CartesianGrid
-                      strokeDasharray="4 6"
-                      stroke={chartGrid}
-                      vertical={false}
-                    />
-
-                    <XAxis
-                      dataKey="range"
-                      stroke={chartText}
-                      tick={{
-                        fill: chartText,
-                        fontSize: 11,
-                      }}
-                      axisLine={false}
-                      tickLine={false}
-                    />
-
-                    <YAxis
-                      stroke={chartText}
-                      tick={{
-                        fill: chartText,
-                        fontSize: 11,
-                      }}
-                      axisLine={false}
-                      tickLine={false}
-                    />
-
-                    <Tooltip
-                      content={<GameTooltip />}
-                    />
-
-                    <Bar
-                      dataKey="reviews"
-                      name="Reviews"
-                      fill={chartColors.secondary}
-                      radius={[8, 8, 2, 2]}
-                      animationDuration={1400}
-                    />
-
-                  </BarChart>
-                </ResponsiveContainer>
-
-              </div>
-
-            </div>
-          </Reveal>
-
-          {/* =================================================
-              REVIEW RELIABILITY
-          ================================================= */}
-
-          <Reveal delay={200}>
-            <div className="dashboard-card chart-card">
-
-              <div className="card-header game-card-header">
-
-                <div>
-                  <span className="chart-kicker">
-                    SIGNAL ANALYSIS // 05
-                  </span>
-
-                  <h2>
-                    Review Reliability
-                  </h2>
-
-                  <p>
-                    Classification of useful and filtered
-                    player feedback.
-                  </p>
-                </div>
-
-              </div>
-
-              <div className="chart-container pie-chart-container">
-
-                <ResponsiveContainer
-                  width="100%"
-                  height={320}
-                >
-                  <PieChart>
-
-                    <Pie
-                      data={reliabilityData}
-                      dataKey="value"
-                      nameKey="name"
-                      cx="50%"
-                      cy={140}
-                      outerRadius={100}
-                      innerRadius={58}
-                      paddingAngle={4}
-                      label
-                      animationDuration={1400}
-                      stroke="none"
-                    >
-                      <Cell fill={chartColors.positive} />
-                      <Cell fill={chartColors.warning} />
-                      <Cell fill={chartColors.negative} />
-                    </Pie>
-
-                    <Tooltip
-                      content={<GameTooltip />}
-                    />
-
-                    <Legend
-                      verticalAlign="bottom"
-                      height={30}
-                    />
-
-                  </PieChart>
-                </ResponsiveContainer>
-
-              </div>
-
-            </div>
-          </Reveal>
-
-        </section>
-
-        {/* =================================================
-            PLAYTIME VS RECOMMENDATION
-        ================================================= */}
-
-        <Reveal delay={100}>
-          <div className="dashboard-card chart-card">
-
-            <div className="card-header game-card-header">
-
-              <div>
-                <span className="chart-kicker">
-                  PLAYER PROGRESSION // 06
-                </span>
-
-                <h2>
-                  Playtime vs. Recommendation
-                </h2>
-
-                <p>
-                  Recommendation percentage across different
-                  levels of player experience.
-                </p>
-              </div>
-
-              <span className="chart-badge positive-badge">
-                EXPERIENCE DATA
-              </span>
-
-            </div>
-
-            <div className="chart-container">
-
-              <ResponsiveContainer
-                width="100%"
-                height={360}
-              >
-                <BarChart
-                  data={playtimeRecommendation}
-                  margin={{
-                    top: 20,
-                    right: 20,
-                    left: 0,
-                    bottom: 10,
-                  }}
-                >
-                  <CartesianGrid
-                    strokeDasharray="4 6"
-                    stroke={chartGrid}
-                    vertical={false}
-                  />
-
-                  <XAxis
-                    dataKey="range"
-                    stroke={chartText}
-                    tick={{
-                      fill: chartText,
-                      fontSize: 12,
-                    }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-
-                  <YAxis
-                    domain={[0, 100]}
-                    stroke={chartText}
-                    tick={{
-                      fill: chartText,
-                      fontSize: 12,
-                    }}
-                    axisLine={false}
-                    tickLine={false}
-                    tickFormatter={(value) => `${value}%`}
-                  />
-
-                  <Tooltip
-                    content={<GameTooltip />}
-                  />
-
-                  <Legend />
-
-                  <Bar
-                    dataKey="recommended"
-                    name="Recommended %"
-                    fill={chartColors.positive}
-                    radius={[8, 8, 2, 2]}
-                    animationDuration={1400}
-                  />
-
-                  <Bar
-                    dataKey="notRecommended"
-                    name="Not Recommended %"
-                    fill={chartColors.negative}
-                    radius={[8, 8, 2, 2]}
-                    animationDuration={1400}
-                    animationBegin={150}
-                  />
-
-                </BarChart>
-
+                    <Cell fill={colors.accent} />
+                    <Cell fill={colors.neutral} />
+                  </Pie>
+                  <Tooltip content={<ChartTooltip />} />
+                </PieChart>
               </ResponsiveContainer>
-
-            </div>
-
-          </div>
-        </Reveal>
-
-        {/* =================================================
-            POSITIVE VS NEGATIVE TOPICS
-        ================================================= */}
-
-        <section className="dashboard-content">
-
-          {/* =================================================
-              POSITIVE TOPICS
-          ================================================= */}
-
-          <Reveal delay={100}>
-            <div className="dashboard-card chart-card">
-
-              <div className="card-header game-card-header">
-
-                <div>
-                  <span className="chart-kicker">
-                    REWARD LOG // 07
-                  </span>
-
-                  <h2>
-                    Positive Topics
-                  </h2>
-
-                  <p>
-                    Topics frequently mentioned in
-                    recommended reviews.
-                  </p>
-                </div>
-
-                <span className="chart-badge positive-badge">
-                  POSITIVE
+              <div className="an-donut-center">
+                <strong>{summary.positivePercentage}%</strong>
+                <span>
+                  {summary.positiveReviews.toLocaleString()} of{" "}
+                  {summary.totalReviews.toLocaleString()}
                 </span>
-
               </div>
+            </div>
+          </section>
 
-              <div className="chart-container">
-
-                <ResponsiveContainer
-                  width="100%"
-                  height={340}
+          <section className="an-card">
+            <div className="an-card-head">
+              <h2>Topics</h2>
+              <div className="an-toggle" role="group" aria-label="Topic view">
+                <button
+                  type="button"
+                  className={topicView === "complaints" ? "active" : ""}
+                  aria-pressed={topicView === "complaints"}
+                  onClick={() => setTopicView("complaints")}
                 >
-                  <BarChart
-                    data={positiveTopics}
-                    layout="vertical"
-                    margin={{
-                      top: 20,
-                      right: 20,
-                      left: 40,
-                      bottom: 10,
-                    }}
-                  >
-                    <CartesianGrid
-                      strokeDasharray="4 6"
-                      stroke={chartGrid}
-                      horizontal={false}
-                    />
-
-                    <XAxis
-                      type="number"
-                      stroke={chartText}
-                      tick={{
-                        fill: chartText,
-                        fontSize: 11,
-                      }}
-                      axisLine={false}
-                      tickLine={false}
-                    />
-
-                    <YAxis
-                      type="category"
-                      dataKey="topic"
-                      stroke={chartText}
-                      tick={{
-                        fill: chartText,
-                        fontSize: 12,
-                      }}
-                      axisLine={false}
-                      tickLine={false}
-                    />
-
-                    <Tooltip
-                      content={<GameTooltip />}
-                    />
-
+                  Complaints
+                </button>
+                <button
+                  type="button"
+                  className={topicView === "praise" ? "active" : ""}
+                  aria-pressed={topicView === "praise"}
+                  onClick={() => setTopicView("praise")}
+                >
+                  Praise
+                </button>
+              </div>
+            </div>
+            <div className="an-chart">
+              {topics.length === 0 ? (
+                <p className="an-none">No topics found.</p>
+              ) : (
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={topics} layout="vertical" margin={{ top: 0, right: 12, left: 8, bottom: 0 }}>
+                    <CartesianGrid stroke={colors.grid} horizontal={false} />
+                    <XAxis type="number" tick={{ fill: colors.text, fontSize: 12 }} axisLine={false} tickLine={false} />
+                    <YAxis type="category" dataKey="topic" width={92} tick={{ fill: colors.text, fontSize: 12 }} axisLine={false} tickLine={false} />
+                    <Tooltip content={<ChartTooltip />} cursor={{ fill: colors.grid }} />
                     <Bar
                       dataKey="mentions"
                       name="Mentions"
-                      fill={chartColors.positive}
-                      radius={[0, 8, 8, 0]}
-                      animationDuration={1400}
+                      fill={topicView === "complaints" ? colors.neutral : colors.accent}
+                      radius={[0, 6, 6, 0]}
+                      barSize={16}
                     />
-
                   </BarChart>
                 </ResponsiveContainer>
-
-              </div>
-
+              )}
             </div>
-          </Reveal>
+          </section>
 
-          {/* =================================================
-              NEGATIVE TOPICS
-          ================================================= */}
+          <section className="an-card">
+            <div className="an-card-head">
+              <h2>Playtime vs. recommendation</h2>
+            </div>
+            <div className="an-chart">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={analysis.playtimeRecommendation} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
+                  <CartesianGrid stroke={colors.grid} vertical={false} />
+                  <XAxis dataKey="range" tick={{ fill: colors.text, fontSize: 12 }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fill: colors.text, fontSize: 12 }} axisLine={false} tickLine={false} />
+                  <Tooltip content={<ChartTooltip />} cursor={{ fill: colors.grid }} />
+                  <Bar dataKey="recommended" name="Recommended" stackId="a" fill={colors.accent} />
+                  <Bar dataKey="notRecommended" name="Not recommended" stackId="a" fill={colors.neutral} radius={[6, 6, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </section>
+        </div>
+      </>
+    );
+  };
 
-          <Reveal delay={200}>
-            <div className="dashboard-card chart-card">
+  return (
+    <div
+      className={`an-page ${isDeveloper ? "an-dev" : "an-player"} ${
+        darkMode ? "dark-mode" : ""
+      }`}
+    >
+      {navbar}
 
-              <div className="card-header game-card-header">
+      <main className="an-container">
+        <section className="an-header">
+          <div>
+            <p className="an-eyebrow">ANALYTICS</p>
+            <h1>Analytics</h1>
+            <p className="an-subtitle">
+              Patterns in player feedback, the issues behind them, and how
+              updates and other games compare.
+            </p>
+          </div>
 
-                <div>
-                  <span className="chart-kicker">
-                    DAMAGE LOG // 08
-                  </span>
-
-                  <h2>
-                    Negative Topics
-                  </h2>
-
-                  <p>
-                    Topics frequently mentioned in
-                    non-recommended reviews.
-                  </p>
-                </div>
-
-                <span className="chart-badge danger-badge">
-                  NEGATIVE
+          {hasGame && analysis && (
+            <div className="an-game-card">
+              <GameThumb className="an-game-thumb" appId={analyzedAppId} name={analysis.game.name} />
+              <div className="an-game-info">
+                <span className="an-live">
+                  <span className="an-live-dot" />
+                  LIVE ANALYSIS
                 </span>
-
+                <strong>{analysis.game.name}</strong>
+                <small>Steam App ID {analyzedAppId}</small>
               </div>
-
-              <div className="chart-container">
-
-                <ResponsiveContainer
-                  width="100%"
-                  height={340}
-                >
-                  <BarChart
-                    data={negativeTopics}
-                    layout="vertical"
-                    margin={{
-                      top: 20,
-                      right: 20,
-                      left: 40,
-                      bottom: 10,
-                    }}
-                  >
-                    <CartesianGrid
-                      strokeDasharray="4 6"
-                      stroke={chartGrid}
-                      horizontal={false}
-                    />
-
-                    <XAxis
-                      type="number"
-                      stroke={chartText}
-                      tick={{
-                        fill: chartText,
-                        fontSize: 11,
-                      }}
-                      axisLine={false}
-                      tickLine={false}
-                    />
-
-                    <YAxis
-                      type="category"
-                      dataKey="topic"
-                      stroke={chartText}
-                      tick={{
-                        fill: chartText,
-                        fontSize: 12,
-                      }}
-                      axisLine={false}
-                      tickLine={false}
-                    />
-
-                    <Tooltip
-                      content={<GameTooltip />}
-                    />
-
-                    <Bar
-                      dataKey="mentions"
-                      name="Mentions"
-                      fill={chartColors.negative}
-                      radius={[0, 8, 8, 0]}
-                      animationDuration={1400}
-                    />
-
-                  </BarChart>
-
-                </ResponsiveContainer>
-
-              </div>
-
             </div>
-          </Reveal>
-
+          )}
         </section>
 
-        {/* =================================================
-            SENTIMENT NUMBERS
-        ================================================= */}
-
-        <Reveal delay={100}>
-          <div className="dashboard-card issues-card">
-
-            <div className="card-header game-card-header">
-
-              <div>
-                <span className="chart-kicker">
-                  SCOREBOARD // 09
-                </span>
-
-                <h2>
-                  Sentiment Numbers
-                </h2>
-
-                <p>
-                  Detailed positive and negative review counts.
-                </p>
-              </div>
-
-            </div>
-
-            <div className="issues-list">
-
-              <div className="issue-item">
-
-                <div className="issue-number positive-number">
-                  ✓
-                </div>
-
-                <div className="issue-info">
-
-                  <div className="issue-title-row">
-                    <span>
-                      Positive Reviews
-                    </span>
-
-                    <strong>
-                      <AnimatedNumber
-                        value={positiveReviews}
-                      />
-                    </strong>
-                  </div>
-
-                  <div className="issue-progress">
-                    <div
-                      className="issue-progress-fill positive-fill"
-                      style={{
-                        width: `${positivePercentage}%`,
-                      }}
-                    />
-                  </div>
-
-                  <span className="progress-label">
-                    {positivePercentage}% OF ANALYZED REVIEWS
-                  </span>
-
-                </div>
-
-              </div>
-
-              <div className="issue-item">
-
-                <div className="issue-number negative-number">
-                  !
-                </div>
-
-                <div className="issue-info">
-
-                  <div className="issue-title-row">
-                    <span>
-                      Negative Reviews
-                    </span>
-
-                    <strong>
-                      <AnimatedNumber
-                        value={negativeReviews}
-                      />
-                    </strong>
-                  </div>
-
-                  <div className="issue-progress">
-                    <div
-                      className="issue-progress-fill negative-fill"
-                      style={{
-                        width: `${negativePercentage}%`,
-                      }}
-                    />
-                  </div>
-
-                  <span className="progress-label">
-                    {negativePercentage}% OF ANALYZED REVIEWS
-                  </span>
-
-                </div>
-
-              </div>
-
-            </div>
-
-          </div>
-        </Reveal>
-
-        {/* =================================================
-            REVIEW QUALITY
-        ================================================= */}
-
-        <Reveal delay={100}>
-          <section className="dashboard-card quality-card">
-
-            <div className="quality-content">
-
-              <div className="quality-description">
-
-                <span className="chart-kicker">
-                  SIGNAL STRENGTH // 10
-                </span>
-
-                <h2>
-                  Review Quality
-                </h2>
-
-                <p>
-                  Overall quality based on usefulness,
-                  detail, and consistency of player
-                  feedback.
-                </p>
-
-              </div>
-
-              <div className="quality-score">
-
-                <div
-                  className="quality-circle"
-                  style={
-                    {
-                      "--quality-progress":
-                        `${reviewQuality}%`,
-                    } as React.CSSProperties
-                  }
-                >
-                  <span>
-                    <AnimatedNumber
-                      value={reviewQuality}
-                    />
-                    <small>%</small>
-                  </span>
-                </div>
-
-                <div className="quality-text">
-
-                  <span className="quality-rank">
-                    QUALITY RATING
-                  </span>
-
-                  <strong>
-                    {qualityRating.label}
-                  </strong>
-
-                  <p>
-                    {qualityRating.text}
-                  </p>
-
-                </div>
-
-              </div>
-
-            </div>
-
-          </section>
-        </Reveal>
-
-        {/* =================================================
-            MOST HELPFUL REVIEWS
-        ================================================= */}
-
-        <Reveal delay={150}>
-          <section className="dashboard-card feedback-card">
-
-            <div className="card-header game-card-header">
-
-              <div>
-                <span className="chart-kicker">
-                  PLAYER INTEL // 11
-                </span>
-
-                <h2>
-                  Most Helpful Reviews
-                </h2>
-
-                <p>
-                  Anonymous reviews receiving the most
-                  helpful votes.
-                </p>
-              </div>
-
-              <span className="chart-badge telemetry-badge">
-                ANONYMOUS
-              </span>
-
-            </div>
-
-            <div className="feedback-list">
-
-              {mostHelpfulReviews.map((review) => (
-                <div
-                  className="feedback-item"
-                  key={review.reviewNumber}
-                >
-
-                  <div className="review-rank">
-                    #{review.reviewNumber}
-                  </div>
-
-                  <div className="review-body">
-
-                    <span
-                      className={`feedback-type ${
-                        review.sentiment === "Positive"
-                          ? "feedback-positive"
-                          : "feedback-negative"
-                      }`}
-                    >
-                      {review.sentiment}
-                    </span>
-
-                    <p>
-                      {review.text}
-                    </p>
-
-                    <strong>
-                      👍 {review.helpfulVotes.toLocaleString()} helpful votes
-                    </strong>
-
-                  </div>
-
-                </div>
-              ))}
-
-            </div>
-
-          </section>
-        </Reveal>
-
-        {/* =================================================
-            KEY INSIGHTS
-        ================================================= */}
-
-        <Reveal delay={200}>
-          <section className="dashboard-card feedback-card">
-
-            <div className="card-header game-card-header">
-
-              <div>
-                <span className="chart-kicker">
-                  MISSION REPORT // 12
-                </span>
-
-                <h2>
-                  Key Insights
-                </h2>
-
-                <p>
-                  Important patterns identified from
-                  the analyzed player feedback.
-                </p>
-              </div>
-
-            </div>
-
-            <div className="feedback-list">
-
-              {keyInsights.map((insight) => (
-                <div
-                  className="feedback-item insight-item"
-                  key={insight.label}
-                >
-
-                  <span
-                    className={`feedback-type ${
-                      insight.tone === "positive"
-                        ? "feedback-positive"
-                        : "feedback-negative"
-                    }`}
-                  >
-                    {insight.label}
-                  </span>
-
-                  <p>
-                    {insight.text}
-                  </p>
-
-                </div>
-              ))}
-
-            </div>
-
-          </section>
-        </Reveal>
-
+        <div className="an-tabs" role="tablist" aria-label="Analytics view">
+          {TABS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === item.id}
+              className={tab === item.id ? "active" : ""}
+              onClick={() => setTab(item.id)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+
+        {tab === "overview" ? (
+          renderOverview()
+        ) : (
+          <Issues
+            embedded
+            tab={ISSUE_TABS[tab]}
+            onTabChange={(next) =>
+              setTab(next === "game" ? "issues" : next)
+            }
+            darkMode={darkMode}
+            setDarkMode={setDarkMode}
+            currentPage={currentPage}
+            setCurrentPage={setCurrentPage}
+            onLogoClick={onLogoClick}
+            analyzed={analyzed}
+            analyzedAppId={analyzedAppId}
+            analysis={analysis}
+            mode={mode}
+            setMode={setMode}
+            isLoggedIn={isLoggedIn}
+            accountEmail={accountEmail}
+            onLogout={onLogout}
+            onOpenGame={onOpenGame}
+            isAdmin={isAdmin}
+          />
+        )}
       </main>
     </div>
   );

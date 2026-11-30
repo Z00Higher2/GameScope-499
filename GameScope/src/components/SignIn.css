@@ -22,6 +22,7 @@
   padding: 48px 16px;
   place-items: center;
   background: var(--si-bg);
+  color-scheme: dark;
   color: var(--si-text);
   font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
@@ -305,6 +306,83 @@
   background: rgba(240, 149, 123, 0.08);
   color: #f0997b;
   font-size: 14px;
+}
+
+/* Sign Up extras: field hints, password strength, match line, terms */
+
+.signin-hint {
+  margin: -6px 2px 0;
+  color: var(--si-muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.signin-strength {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: -4px 2px 0;
+  color: var(--si-muted);
+  font-size: 13px;
+}
+
+.signin-strength strong {
+  color: var(--si-text);
+}
+
+.signin-strength-bars {
+  display: flex;
+  gap: 4px;
+}
+
+.signin-strength-bars span {
+  width: 34px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--si-line);
+}
+
+.signin-strength.strength-1 .signin-strength-bars .on {
+  background: #f0997b;
+}
+
+.signin-strength.strength-2 .signin-strength-bars .on {
+  background: #f2c46d;
+}
+
+.signin-strength.strength-3 .signin-strength-bars .on,
+.signin-strength.strength-4 .signin-strength-bars .on {
+  background: var(--si-accent);
+}
+
+.signin-match {
+  margin: -6px 2px 0;
+  font-size: 13px;
+}
+
+.signin-match.matched {
+  color: var(--si-accent);
+}
+
+.signin-match.not-matched {
+  color: #f0997b;
+}
+
+.signin-terms {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--si-muted);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.signin-terms input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--si-accent);
+  cursor: pointer;
 }
 
 .signin-success {

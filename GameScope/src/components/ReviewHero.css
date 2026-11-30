@@ -36,6 +36,25 @@
   color: var(--ph-text);
 }
 
+/* With results below, the hero's bottom fades into the page colour
+   instead of ending in a hard edge */
+.dashboard-page:has(.dashboard-main) .ph-hero,
+.player-home:has(.player-overview) .ph-hero {
+  padding-bottom: calc(clamp(28px, 6vh, 64px) + 160px);
+}
+
+.dashboard-page:has(.dashboard-main) .ph-hero::after,
+.player-home:has(.player-overview) .ph-hero::after {
+  position: absolute;
+  right: 0;
+  bottom: -2px;
+  left: 0;
+  height: 220px;
+  background: linear-gradient(to bottom, transparent, var(--page-bg, #f7f7f8));
+  content: "";
+  pointer-events: none;
+}
+
 /* Full width under the navbar on desktop; the page itself is padded */
 @media (min-width: 769px) {
   .player-home:has(.ph-hero) {
@@ -89,27 +108,7 @@
 
 /* Announcement strip */
 
-.ph-hero .ph-announce {
-  display: flex;
-  align-items: center;
-  gap: 2cqi;
-  width: 100%;
-  margin: 0 0 6cqi;
-  padding: 1.6cqi 2.4cqi;
-  border-left: 4px solid var(--ph-accent);
-  background: #1d1d22;
-  color: var(--ph-text);
-  font-size: clamp(13px, 2cqi, 20px);
-  font-weight: 700;
-  clip-path: polygon(0 0, 100% 6%, 99% 100%, 0 94%);
-}
 
-.ph-hero .ph-announce-tag {
-  color: var(--ph-accent);
-  font-family: var(--ph-heavy);
-  font-size: clamp(12px, 1.7cqi, 17px);
-  letter-spacing: 1px;
-}
 
 /* Title */
 
@@ -574,9 +573,6 @@
     padding: 24px 12px;
   }
 
-  .ph-hero .ph-announce {
-    font-size: 13px;
-  }
 
   .ph-hero .ph-search {
     flex-direction: column;

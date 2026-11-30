@@ -5,7 +5,9 @@ Start it from the GameReview folder:
 """
 import re
 import json
+import hmac
 import os
+import secrets
 from dotenv import load_dotenv
 
 load_dotenv(
@@ -97,6 +99,14 @@ STEAM_OPENID_REALM = os.getenv(
     "STEAM_OPENID_REALM",
     "http://localhost:8000/",
 )
+# Steam sign-in (Steam OpenID without an existing GameScope session).
+STEAM_OPENID_LOGIN_RETURN_URL = os.getenv(
+    "STEAM_OPENID_LOGIN_RETURN_URL",
+    "http://localhost:8000/api/auth/steam/login/callback",
+)
+STEAM_LOGIN_STATE_COOKIE = "gamescope_steam_login"
+STEAM_LOGIN_COOKIE_PATH = "/api/auth/steam/login"
+STEAM_LOGIN_STATE_MINUTES = 10
 # Steam appdetails cache.
 DETAILS_CACHE_SECONDS = 3600
 DETAILS_CACHE_MAX = 256
@@ -2368,33 +2378,13 @@ def reset_password(request: ResetPasswordRequest):
     except MySQLError as error:
         raise database_error(error) from error
 # ==========================================
-# Steam Account Linking
-# Start Steam OpenID Authentication
+# Steam OpenID
+# Shared by Steam account linking and Steam sign-in
 # ==========================================
-@app.get("/api/auth/steam/link")
-def start_steam_link(request: Request):
+def steam_openid_redirect(return_to):
     """
-    Start Steam OpenID authentication for the logged-in
-    GameScope account.
+    Send the browser to Steam's OpenID sign-in page.
     """
-    account = get_current_account(request)
-    session_token = request.cookies.get(SESSION_COOKIE_NAME)
-    if not session_token:
-        raise HTTPException(
-            status_code=401,
-            detail="Authentication required.",
-        )
-    try:
-        state = auth.create_steam_link_state(
-            account["user_id"],
-            session_token,
-        )
-    except MySQLError as error:
-        raise database_error(error) from error
-    return_to = (
-        f"{STEAM_OPENID_RETURN_URL}"
-        f"?{urlencode({'state': state})}"
-    )
     params = {
         "openid.ns": "http://specs.openid.net/auth/2.0",
         "openid.mode": "checkid_setup",
@@ -2415,27 +2405,13 @@ def start_steam_link(request: Request):
         status_code=303,
         headers={"Cache-Control": "no-store"},
     )
-# ==========================================
-# Steam Account Linking
-# Verify Steam OpenID Callback
-# ==========================================
-@app.get("/api/auth/steam/callback")
-def steam_link_callback(
-    request: Request,
-    state: str = Query(..., min_length=20, max_length=256),
-):
+
+
+def verify_steam_assertion(request, expected_return_to):
     """
-    Receive and verify Steam OpenID authentication.
-    The Steam ID is only trusted after Steam confirms
-    the OpenID assertion.
+    Verify Steam's OpenID response and return the 17-digit Steam ID.
+    The Steam ID is only trusted after Steam confirms the assertion.
     """
-    account = get_current_account(request)
-    session_token = request.cookies.get(SESSION_COOKIE_NAME)
-    if not session_token:
-        raise HTTPException(
-            status_code=401,
-            detail="Authentication required.",
-        )
     # Make sure Steam returned a successful authentication.
     if request.query_params.get("openid.mode") != "id_res":
         raise HTTPException(
@@ -2475,10 +2451,6 @@ def steam_link_callback(
         )
     steam_id = steam_id_match.group(1)
     # Require the exact callback URL and state originally generated.
-    expected_return_to = (
-        f"{STEAM_OPENID_RETURN_URL}"
-        f"?{urlencode({'state': state})}"
-    )
     if return_to != expected_return_to:
         raise HTTPException(
             status_code=400,
@@ -2517,6 +2489,63 @@ def steam_link_callback(
             status_code=400,
             detail="Steam could not verify this account.",
         )
+    return steam_id
+
+
+# ==========================================
+# Steam Account Linking
+# Start Steam OpenID Authentication
+# ==========================================
+@app.get("/api/auth/steam/link")
+def start_steam_link(request: Request):
+    """
+    Start Steam OpenID authentication for the logged-in
+    GameScope account.
+    """
+    account = get_current_account(request)
+    session_token = request.cookies.get(SESSION_COOKIE_NAME)
+    if not session_token:
+        raise HTTPException(
+            status_code=401,
+            detail="Authentication required.",
+        )
+    try:
+        state = auth.create_steam_link_state(
+            account["user_id"],
+            session_token,
+        )
+    except MySQLError as error:
+        raise database_error(error) from error
+    return_to = (
+        f"{STEAM_OPENID_RETURN_URL}"
+        f"?{urlencode({'state': state})}"
+    )
+    return steam_openid_redirect(return_to)
+# ==========================================
+# Steam Account Linking
+# Verify Steam OpenID Callback
+# ==========================================
+@app.get("/api/auth/steam/callback")
+def steam_link_callback(
+    request: Request,
+    state: str = Query(..., min_length=20, max_length=256),
+):
+    """
+    Receive and verify Steam OpenID authentication.
+    The Steam ID is only trusted after Steam confirms
+    the OpenID assertion.
+    """
+    account = get_current_account(request)
+    session_token = request.cookies.get(SESSION_COOKIE_NAME)
+    if not session_token:
+        raise HTTPException(
+            status_code=401,
+            detail="Authentication required.",
+        )
+    steam_id = verify_steam_assertion(
+        request,
+        f"{STEAM_OPENID_RETURN_URL}?{urlencode({'state': state})}",
+    )
     # Consume the state only after Steam has verified the assertion.
     try:
         state_valid = auth.consume_steam_link_state(
@@ -2554,6 +2583,106 @@ def steam_link_callback(
         status_code=303,
         headers={"Cache-Control": "no-store"},
     )
+# ==========================================
+# Steam Sign-In
+# Start Steam OpenID Sign-In
+# ==========================================
+@app.get("/api/auth/steam/login")
+def start_steam_login():
+    """
+    Start Steam OpenID sign-in for a GameScope account that
+    already has a linked Steam account.
+
+    The one-time state lives in a short-lived HttpOnly cookie,
+    so no extra database table is needed.
+    """
+    state = secrets.token_urlsafe(32)
+    return_to = (
+        f"{STEAM_OPENID_LOGIN_RETURN_URL}"
+        f"?{urlencode({'state': state})}"
+    )
+    response = steam_openid_redirect(return_to)
+    response.set_cookie(
+        key=STEAM_LOGIN_STATE_COOKIE,
+        value=state,
+        max_age=STEAM_LOGIN_STATE_MINUTES * 60,
+        httponly=True,
+        secure=True,
+        samesite="lax",
+        path=STEAM_LOGIN_COOKIE_PATH,
+    )
+    return response
+
+
+def steam_login_redirect(result, session=None):
+    """
+    Send the browser back to GameScope with the sign-in result
+    and clear the one-time state cookie.
+    """
+    response = RedirectResponse(
+        url=f"{FRONTEND_URL}/?{urlencode({'steam_login': result})}",
+        status_code=303,
+        headers={"Cache-Control": "no-store"},
+    )
+    response.delete_cookie(
+        key=STEAM_LOGIN_STATE_COOKIE,
+        path=STEAM_LOGIN_COOKIE_PATH,
+        secure=True,
+        httponly=True,
+        samesite="lax",
+    )
+    if session:
+        response.set_cookie(
+            key=SESSION_COOKIE_NAME,
+            value=session["token"],
+            max_age=SESSION_DURATION_DAYS * 24 * 60 * 60,
+            httponly=True,
+            secure=True,
+            samesite="none",
+            path="/",
+        )
+    return response
+
+
+# ==========================================
+# Steam Sign-In
+# Verify Steam OpenID Sign-In Callback
+# ==========================================
+@app.get("/api/auth/steam/login/callback")
+def steam_login_callback(
+    request: Request,
+    state: str = Query(..., min_length=20, max_length=256),
+):
+    """
+    Verify Steam's response, then sign in the GameScope account
+    linked to that Steam ID.
+    """
+    expected_state = request.cookies.get(STEAM_LOGIN_STATE_COOKIE, "")
+    if not expected_state or not hmac.compare_digest(expected_state, state):
+        return steam_login_redirect("expired")
+    try:
+        steam_id = verify_steam_assertion(
+            request,
+            f"{STEAM_OPENID_LOGIN_RETURN_URL}?{urlencode({'state': state})}",
+        )
+    except HTTPException as error:
+        return steam_login_redirect(
+            "unavailable" if error.status_code == 502 else "failed"
+        )
+    try:
+        account = auth.get_user_by_steam_id(steam_id)
+        if account is None:
+            return steam_login_redirect("not_linked")
+        session = auth.create_session(account["user_id"])
+    except MySQLError as error:
+        raise database_error(error) from error
+    logger.info(
+        "Steam sign-in succeeded for GameScope user_id=%s.",
+        account["user_id"],
+    )
+    return steam_login_redirect("success", session)
+
+
 # ==========================================
 # Steam Account Linking
 # Get Linked Steam Account

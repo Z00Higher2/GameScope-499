@@ -23,7 +23,6 @@ interface NavbarProps {
 
 function Navbar({
   darkMode,
-  setDarkMode,
   currentPage,
   setCurrentPage,
   onLogoClick,
@@ -326,33 +325,14 @@ function Navbar({
             </button>
           )}
 
-          {/* Issues - Developer only */}
-          {isDeveloper && (
-            <button
-              type="button"
-              className={`nav-item ${
-                currentPage === "issues" ? "active" : ""
-              }`}
-              onClick={() => navigateTo("issues")}
-              aria-label="Go to Issues"
-            >
-              <span className="nav-icon">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M12 3 22 20H2L12 3Z" />
-                  <path d="M12 9v5" />
-                  <path d="M12 17h.01" />
-                </svg>
-              </span>
-              <span className="nav-text">Issues</span>
-            </button>
-          )}
-
           {/* Analytics - Developer only */}
           {isDeveloper && (
             <button
               type="button"
               className={`nav-item ${
-                currentPage === "analytics" ? "active" : ""
+                currentPage === "analytics" || currentPage === "issues"
+                  ? "active"
+                  : ""
               }`}
               onClick={() => navigateTo("analytics")}
               aria-label="Go to Analytics"
@@ -399,43 +379,8 @@ function Navbar({
         )}
 
         
-        {/* Theme, Settings and Account */}
+        {/* Settings and Account */}
         <div className="navbar-bottom">
-          {/* Theme toggle */}
-          <button
-            type="button"
-            className="nav-item theme-toggle"
-            onClick={() => setDarkMode((previous) => !previous)}
-            aria-label={
-              darkMode ? "Switch to light mode" : "Switch to dark mode"
-            }
-            title={darkMode ? "Light mode" : "Dark mode"}
-          >
-            <span className="nav-icon">
-              {darkMode ? (
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <circle cx="12" cy="12" r="4" />
-                  <path d="M12 2v2" />
-                  <path d="M12 20v2" />
-                  <path d="m4.93 4.93 1.42 1.42" />
-                  <path d="m17.65 17.65 1.42 1.42" />
-                  <path d="M2 12h2" />
-                  <path d="M20 12h2" />
-                  <path d="m4.93 19.07 1.42-1.42" />
-                  <path d="m17.65 6.35 1.42-1.42" />
-                </svg>
-              ) : (
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z" />
-                </svg>
-              )}
-            </span>
-
-            <span className="nav-text">
-              {darkMode ? "Light Mode" : "Dark Mode"}
-            </span>
-          </button>
-
           {/* Settings */}
           <button
             type="button"
