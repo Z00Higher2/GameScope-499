@@ -26,6 +26,13 @@ interface PlayerHomeProps {
   mode: Mode;
   onAnalyzeGame?: (appId: string, analysis: GameAnalysis) => void;
 
+  // My Library: selected game to analyze
+  libraryGameToAnalyze: {
+    appId: string;
+    gameName: string;
+  } | null;
+  onLibraryGameConsumed: () => void;
+
   // Authentication
   setMode: React.Dispatch<React.SetStateAction<Mode>>;
   isLoggedIn: boolean;
@@ -72,10 +79,8 @@ function useScrollReveal() {
       });
     };
 
-    // Observe elements already on the page.
     observeRevealElements(container);
 
-    // Also observe elements added after Analyze Game is clicked.
     const mutationObserver = new MutationObserver((mutations) => {
       mutations.forEach((mutation) => {
         mutation.addedNodes.forEach((node) => {
@@ -451,6 +456,10 @@ function PlayerHome({
   mode,
   onAnalyzeGame,
 
+  // My Library
+  libraryGameToAnalyze,
+  onLibraryGameConsumed,
+
   // Authentication
   setMode,
   isLoggedIn = false,
@@ -463,6 +472,10 @@ function PlayerHome({
 
   const [searchValue, setSearchValue] = useState("");
   const [ownedAppIds, setOwnedAppIds] = useState<string[]>([]);
+  const [libraryGameName, setLibraryGameName] = useState("");
+
+  // Prevent the same library selection from being processed twice.
+  const lastLibraryGameRef = useRef<string | null>(null);
 
   // Settings > Hide games I already own: skip imported Steam games on the trending cards
   useEffect(() => {
@@ -472,12 +485,14 @@ function PlayerHome({
     }
 
     const controller = new AbortController();
+
     getImportedSteamLibrary(controller.signal)
       .then(({ games }) => setOwnedAppIds(games.map((game) => game.appId)))
       .catch(() => undefined);
 
     return () => controller.abort();
   }, [isLoggedIn, steamConnected]);
+
   const [searchResults, setSearchResults] = useState<SearchGame[]>([]);
   const [selectedGame, setSelectedGame] = useState<SearchGame | null>(null);
   const [searchLoading, setSearchLoading] = useState(false);
@@ -638,7 +653,44 @@ function PlayerHome({
     }
   };
 
-  // An unreleased game has nothing to review, so it is never analyzed
+  // Automatically analyze a game selected from My Library.
+  useEffect(() => {
+    if (!libraryGameToAnalyze) {
+      lastLibraryGameRef.current = null;
+      return;
+    }
+
+    const { appId, gameName } = libraryGameToAnalyze;
+
+    if (!appId || lastLibraryGameRef.current === appId) {
+      return;
+    }
+
+    lastLibraryGameRef.current = appId;
+
+    // Populate the overview with the selected game's information.
+    setSearchValue(appId);
+    setSelectedGame(null);
+    setLibraryGameName(gameName);
+
+    setSearchResults([]);
+    setSearchError("");
+    setAnalysis(null);
+    setAnalysisError("");
+    setAnalysisLoading(false);
+    setRefreshing(false);
+
+    // Invalidate any previous in-flight analysis.
+    analysisRequestId.current += 1;
+
+    // Start analysis using the existing Player Home analysis function.
+    void runAnalysis(appId);
+
+    // Tell App.tsx that this selection has been handled.
+    onLibraryGameConsumed();
+  }, [libraryGameToAnalyze, onLibraryGameConsumed]);
+
+  // An unreleased game has nothing to review, so it is never analyzed.
   const notReleased =
     details !== null &&
     details.appId === detailsAppId &&
@@ -664,11 +716,13 @@ function PlayerHome({
     }
 
     if (selectedGame && selectedGame.name === value) {
+      setLibraryGameName("");
       void runAnalysis(selectedGame.appId);
       return;
     }
 
     if (/^\d+$/.test(value)) {
+      setLibraryGameName("");
       recordSearch(value).catch(() => undefined);
       void runAnalysis(value);
       return;
@@ -685,6 +739,7 @@ function PlayerHome({
 
     setSearchValue(value);
     setSelectedGame(null);
+    setLibraryGameName("");
     setSearchResults([]);
     setSearchLoading(false);
     setSearchError("");
@@ -701,6 +756,7 @@ function PlayerHome({
 
     setSelectedGame(game);
     setSearchValue(game.name);
+    setLibraryGameName("");
     setSearchResults([]);
     setSearchLoading(false);
     setSearchError("");
@@ -717,6 +773,7 @@ function PlayerHome({
 
     setSearchValue("");
     setSelectedGame(null);
+    setLibraryGameName("");
     setSearchResults([]);
     setSearchLoading(false);
     setSearchError("");
@@ -729,26 +786,31 @@ function PlayerHome({
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  const displayedGameName =
+    details?.name ??
+    selectedGame?.name ??
+    libraryGameName ??
+    "";
+
   return (
     <main
       ref={revealRef}
       className={`player-home ${darkMode ? "player-home-dark" : ""}`}
     >
-      
-        <Navbar
-          darkMode={darkMode}
-          setDarkMode={setDarkMode}
-          currentPage={currentPage}
-          setCurrentPage={setCurrentPage}
-          onLogoClick={onLogoClick}
-          mode={mode}
-          setMode={setMode}
-          isLoggedIn={isLoggedIn}
-          steamConnected={steamConnected}
-          accountEmail={accountEmail}
-          onLogout={onLogout}
-          isAdmin={isAdmin}
-        />
+      <Navbar
+        darkMode={darkMode}
+        setDarkMode={setDarkMode}
+        currentPage={currentPage}
+        setCurrentPage={setCurrentPage}
+        onLogoClick={onLogoClick}
+        mode={mode}
+        setMode={setMode}
+        isLoggedIn={isLoggedIn}
+        steamConnected={steamConnected}
+        accountEmail={accountEmail}
+        onLogout={onLogout}
+        isAdmin={isAdmin}
+      />
 
       <ReviewHero
         mode={mode}
@@ -787,33 +849,30 @@ function PlayerHome({
 
       {/* SELECTED GAME DETAILS */}
       {detailsAppId && (
-      <section className="player-overview scroll-reveal">
-        <div className="player-section-heading">
-          <div>
-            <span className="player-eyebrow">PLAYER INSIGHTS</span>
-            <h2>Game overview</h2>
+        <section className="player-overview scroll-reveal">
+          <div className="player-section-heading">
+            <div>
+              <span className="player-eyebrow">PLAYER INSIGHTS</span>
+              <h2>Game overview</h2>
+            </div>
+
+            <span className="player-demo-tag">
+              STEAM STORE DATA
+            </span>
           </div>
 
-          <span className="player-demo-tag">
-            {detailsAppId ? "STEAM STORE DATA" : "NO GAME SELECTED"}
-          </span>
-        </div>
-
-        {detailsAppId ? (
           <article className="player-game-card">
             <div className="player-game-heading">
               <GameCover
                 key={`${detailsAppId}-${details?.headerImage ?? ""}`}
                 appId={detailsAppId}
-                name={details?.name ?? selectedGame?.name ?? ""}
+                name={displayedGameName || `App ${detailsAppId}`}
                 headerImage={details?.headerImage}
               />
 
               <div>
                 <h3>
-                  {details?.name ??
-                    selectedGame?.name ??
-                    `App ${detailsAppId}`}
+                  {displayedGameName || `App ${detailsAppId}`}
                 </h3>
 
                 <p>Steam App ID: {detailsAppId}</p>
@@ -859,8 +918,7 @@ function PlayerHome({
               and personalized game-fit insights.
             </p>
           </article>
-        ) : null}
-      </section>
+        </section>
       )}
 
       {/* ANALYSIS LOADING */}

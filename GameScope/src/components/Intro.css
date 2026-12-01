@@ -2547,3 +2547,62 @@
     animation: none;
   }
 }
+
+
+/* =========================================================
+   FINAL INTRO PAGE INTERACTION POLISH
+========================================================= */
+
+/* Consistent focus feedback */
+.intro-page button:focus-visible,
+.intro-page a:focus-visible {
+  outline: 2px solid var(--intro-accent);
+  outline-offset: 4px;
+}
+
+/* Smooth feedback for interactive elements */
+.intro-page button,
+.intro-page a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Subtle feedback when selecting a mode */
+.intro-mode-option:active {
+  transform: translateY(-1px) scale(0.99);
+}
+
+/* Smooth topic chip interaction */
+.topic-chip {
+  cursor: default;
+}
+
+.topic-chip:hover {
+  box-shadow: 0 4px 12px rgba(20, 20, 50, 0.06);
+}
+
+/* Arcade button feedback */
+.arcade-cabinet button {
+  transition:
+    transform 0.18s ease,
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.arcade-cabinet button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* Reduced-motion support for added interactions */
+@media (prefers-reduced-motion: reduce) {
+  .intro-mode-option:active,
+  .topic-chip:hover,
+  .arcade-cabinet button:active:not(:disabled) {
+    transform: none;
+  }
+
+  .topic-chip:hover {
+    box-shadow: none;
+  }
+}

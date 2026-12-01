@@ -2092,3 +2092,69 @@
     transition: none !important;
   }
 }
+
+
+
+/* =========================================================
+   FINAL ISSUES PAGE INTERACTION POLISH
+========================================================= */
+
+/* Consistent focus feedback */
+.issues-page button:focus-visible,
+.issues-page a:focus-visible {
+  outline: 2px solid var(--issues-purple);
+  outline-offset: 3px;
+}
+
+/* Smooth feedback for interactive elements */
+.issues-page button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Slight lift for the main issue cards */
+.issues-card {
+  transition:
+    transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.3s ease,
+    box-shadow 0.3s ease,
+    border-color 0.3s ease;
+}
+
+/* Subtle selected issue feedback */
+.issue-row.selected {
+  animation: issues-selection-in 0.25s ease both;
+}
+
+@keyframes issues-selection-in {
+  from {
+    opacity: 0.85;
+    transform: translateX(-3px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* Smooth button press feedback */
+.issues-primary-button:active:not(:disabled),
+.issues-clear-button:active,
+.issues-tab:active,
+.issues-compare-link:active {
+  transform: scale(0.97);
+}
+
+/* Accessible reduced-motion behavior */
+@media (prefers-reduced-motion: reduce) {
+  .issue-row.selected {
+    animation: none;
+  }
+
+  .issues-primary-button:active:not(:disabled),
+  .issues-clear-button:active,
+  .issues-tab:active,
+  .issues-compare-link:active {
+    transform: none;
+  }
+}

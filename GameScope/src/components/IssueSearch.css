@@ -182,3 +182,133 @@
     white-space: normal;
   }
 }
+
+
+/* =========================================================
+   ISSUE SEARCH — ANIMATIONS & INTERACTION POLISH
+========================================================= */
+
+/* Game rows enter smoothly */
+.search-row {
+  animation: search-row-enter 0.5s ease both;
+  transition:
+    transform 0.25s ease,
+    border-color 0.25s ease,
+    box-shadow 0.25s ease,
+    background 0.25s ease;
+}
+
+.search-row:nth-child(2) {
+  animation-delay: 0.07s;
+}
+
+.search-row:nth-child(3) {
+  animation-delay: 0.14s;
+}
+
+.search-row:nth-child(4) {
+  animation-delay: 0.21s;
+}
+
+.search-row:nth-child(5) {
+  animation-delay: 0.28s;
+}
+
+.search-row:hover {
+  transform: translateY(-3px);
+  border-color: color-mix(
+    in srgb,
+    var(--issues-purple) 30%,
+    var(--issues-line)
+  );
+  box-shadow: var(--issues-shadow);
+}
+
+/* Comparison bars animate into place */
+.search-bar-fill {
+  transform-origin: left;
+  animation: search-bar-grow 0.8s ease both;
+  transition: width 0.4s ease;
+}
+
+/* Smooth trend badge feedback */
+.search-trend {
+  transition:
+    transform 0.2s ease,
+    filter 0.2s ease;
+}
+
+.search-trend:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.06);
+}
+
+/* Button interaction */
+.search-row-footer .issues-primary-button {
+  transition:
+    transform 0.2s ease,
+    filter 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.search-row-footer .issues-primary-button:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+
+.search-row-footer .issues-primary-button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* Search input focus feedback */
+.search-filters input {
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    background 0.2s ease;
+}
+
+/* Keyframes */
+@keyframes search-row-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes search-bar-grow {
+  from {
+    transform: scaleX(0);
+    opacity: 0.4;
+  }
+
+  to {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+/* Accessibility */
+@media (prefers-reduced-motion: reduce) {
+  .search-row,
+  .search-bar-fill {
+    animation: none !important;
+  }
+
+  .search-row,
+  .search-trend,
+  .search-row-footer .issues-primary-button {
+    transition: none !important;
+  }
+
+  .search-row:hover,
+  .search-trend:hover,
+  .search-row-footer .issues-primary-button:hover:not(:disabled),
+  .search-row-footer .issues-primary-button:active:not(:disabled) {
+    transform: none;
+  }
+}

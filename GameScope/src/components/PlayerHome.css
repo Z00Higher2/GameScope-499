@@ -1918,6 +1918,7 @@
   background: rgba(128, 128, 160, 0.12);
 }
 
+
 .player-analysis-primary:hover:not(:disabled),
 .player-analysis-secondary:hover {
   transform: translateY(-2px);
@@ -2065,3 +2066,58 @@
   }
 }
 
+
+/* =========================================================
+   FINAL PLAYER HOME INTERACTION POLISH
+========================================================= */
+
+/* Accessible keyboard focus */
+.player-home button:focus-visible,
+.player-home a:focus-visible,
+.player-home input:focus-visible {
+  outline: 2px solid var(--player-accent);
+  outline-offset: 3px;
+}
+
+/* Consistent button interaction */
+.player-home button:not(:disabled) {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.player-home button:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+/* Smooth feedback for analysis cards */
+.player-analysis-extra,
+.player-analysis-list-item,
+.player-insight-item,
+.player-helpful-review {
+  transition:
+    transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.25s ease,
+    background-color 0.25s ease;
+}
+
+.player-analysis-list-item:hover,
+.player-insight-item:hover,
+.player-helpful-review:hover {
+  transform: translateY(-2px);
+}
+
+/* Reduced-motion support */
+@media (prefers-reduced-motion: reduce) {
+  .player-home button:active:not(:disabled),
+  .player-analysis-list-item:hover,
+  .player-insight-item:hover,
+  .player-helpful-review:hover {
+    transform: none;
+  }
+
+  .player-analysis-extra,
+  .player-analysis-list-item,
+  .player-insight-item,
+  .player-helpful-review {
+    transition: none !important;
+  }
+}

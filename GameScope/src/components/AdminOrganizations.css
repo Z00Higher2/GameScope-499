@@ -24,7 +24,7 @@
     var(--t-bg);
   color: var(--t-accent);
   font-family: var(--t-mono);
-  transition: background 0.25s ease, color 0.25s ease;
+  transition: background 0.35s ease, color 0.35s ease;
 }
 
 /* Accent colors */
@@ -140,7 +140,7 @@
 
 .admin-organizations-header {
   margin-bottom: 52px;
-  animation: admin-org-enter 0.5s ease both;
+  animation: admin-org-enter 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .admin-organizations-eyebrow {
@@ -190,7 +190,7 @@
 /* Sections */
 
 .admin-organizations-section {
-  animation: admin-org-enter 0.55s ease both;
+  animation: admin-org-enter 0.65s cubic-bezier(0.16, 1, 0.3, 1) both;
   animation-delay: 0.08s;
 }
 
@@ -236,6 +236,16 @@
   font-size: 11px;
   letter-spacing: 0.8px;
   white-space: nowrap;
+  transition:
+    background 0.25s ease,
+    border-color 0.25s ease,
+    transform 0.25s ease;
+}
+
+.admin-organizations-count:hover {
+  transform: translateY(-2px);
+  border-color: var(--t-accent);
+  background: var(--t-glow);
 }
 
 /* Organization grid */
@@ -257,11 +267,28 @@
   border-radius: 9px;
   background: var(--t-panel);
   backdrop-filter: blur(12px);
+  animation: admin-org-popup 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
   transition:
-    border-color 0.25s ease,
-    background 0.25s ease,
-    transform 0.25s ease,
-    box-shadow 0.25s ease;
+    border-color 0.3s ease,
+    background 0.3s ease,
+    transform 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.3s ease;
+}
+
+.admin-organization-card:nth-child(2) {
+  animation-delay: 0.08s;
+}
+
+.admin-organization-card:nth-child(3) {
+  animation-delay: 0.16s;
+}
+
+.admin-organization-card:nth-child(4) {
+  animation-delay: 0.24s;
+}
+
+.admin-organization-card:nth-child(n + 5) {
+  animation-delay: 0.3s;
 }
 
 .admin-organization-card::before {
@@ -273,13 +300,21 @@
   background: var(--t-accent);
   opacity: 0.65;
   content: "";
+  transition:
+    opacity 0.3s ease,
+    width 0.3s ease;
 }
 
 .admin-organization-card:hover {
-  transform: translateY(-4px);
+  transform: translateY(-5px);
   border-color: var(--t-accent);
   background: var(--t-faint);
-  box-shadow: 0 12px 32px var(--t-glow);
+  box-shadow: 0 14px 36px var(--t-glow);
+}
+
+.admin-organization-card:hover::before {
+  width: 4px;
+  opacity: 1;
 }
 
 .admin-organization-card-top {
@@ -304,6 +339,16 @@
   font-size: 21px;
   font-weight: 700;
   text-shadow: 0 0 12px var(--t-glow);
+  transition:
+    transform 0.3s ease,
+    background 0.3s ease,
+    box-shadow 0.3s ease;
+}
+
+.admin-organization-card:hover .admin-organization-icon {
+  transform: scale(1.07) rotate(-3deg);
+  background: var(--t-glow);
+  box-shadow: 0 0 18px var(--t-glow);
 }
 
 .admin-organization-id {
@@ -342,10 +387,15 @@
   border: 1px solid var(--t-border);
   border-radius: 7px;
   background: var(--t-faint);
-  transition: background 0.2s ease;
+  transition:
+    background 0.25s ease,
+    border-color 0.25s ease,
+    transform 0.25s ease;
 }
 
 .admin-organization-stats > div:hover {
+  transform: translateY(-2px);
+  border-color: var(--t-accent);
   background: var(--t-glow);
 }
 
@@ -389,6 +439,7 @@
   display: grid;
   gap: 15px;
   margin-top: 22px;
+  margin-bottom: 55px;
 }
 
 /* Individual request */
@@ -406,11 +457,24 @@
   border-radius: 9px;
   background: var(--t-panel);
   backdrop-filter: blur(12px);
+  animation: admin-org-popup 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
   transition:
-    border-color 0.25s ease,
-    background 0.25s ease,
-    transform 0.25s ease,
-    box-shadow 0.25s ease;
+    border-color 0.3s ease,
+    background 0.3s ease,
+    transform 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.3s ease;
+}
+
+.admin-membership-request:nth-child(2) {
+  animation-delay: 0.08s;
+}
+
+.admin-membership-request:nth-child(3) {
+  animation-delay: 0.16s;
+}
+
+.admin-membership-request:nth-child(4) {
+  animation-delay: 0.24s;
 }
 
 .admin-membership-request::before {
@@ -476,6 +540,9 @@
   font-size: 10px;
   letter-spacing: 1px;
   text-transform: uppercase;
+  transition:
+    background 0.25s ease,
+    border-color 0.25s ease;
 }
 
 .admin-membership-request-info > span::before {
@@ -514,12 +581,12 @@
   text-transform: uppercase;
   cursor: pointer;
   transition:
-    background 0.2s ease,
-    border-color 0.2s ease,
-    color 0.2s ease,
-    transform 0.2s ease,
-    box-shadow 0.2s ease,
-    opacity 0.2s ease;
+    background 0.25s ease,
+    border-color 0.25s ease,
+    color 0.25s ease,
+    transform 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.25s ease,
+    opacity 0.25s ease;
 }
 
 .admin-membership-request-actions button:hover:not(:disabled) {
@@ -527,7 +594,7 @@
 }
 
 .admin-membership-request-actions button:active:not(:disabled) {
-  transform: translateY(0);
+  transform: scale(0.97);
 }
 
 .admin-membership-request-actions button:focus-visible {
@@ -606,6 +673,7 @@
   font-size: 13px;
   line-height: 1.8;
   text-align: center;
+  animation: admin-org-popup 0.45s ease both;
 }
 
 .admin-organizations-state strong {
@@ -640,6 +708,7 @@
   border-radius: 12px;
   background: var(--t-faint);
   color: var(--t-accent);
+  animation: admin-org-float 3s ease-in-out infinite;
 }
 
 .admin-organizations-empty-icon svg {
@@ -655,6 +724,7 @@
   color: #e78b9a;
   font-size: 13px;
   line-height: 1.8;
+  animation: admin-org-popup 0.4s ease both;
 }
 
 .admin-organizations-error strong {
@@ -673,12 +743,41 @@
 @keyframes admin-org-enter {
   from {
     opacity: 0;
-    transform: translateY(14px);
+    transform: translateY(18px);
   }
 
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+/* Popup entrance */
+
+@keyframes admin-org-popup {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Popup exit — use when the component stays mounted
+   long enough for the animation to finish. */
+
+@keyframes admin-org-popup-exit {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
   }
 }
 
@@ -697,6 +796,16 @@
   50% {
     opacity: 0.55;
     box-shadow: 0 0 4px var(--t-glow);
+  }
+}
+
+@keyframes admin-org-float {
+  0%, 100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-4px);
   }
 }
 
@@ -829,6 +938,10 @@
     padding: 10px 8px;
     font-size: 10px;
   }
+
+  .admin-membership-requests {
+    margin-bottom: 38px;
+  }
 }
 
 @media (max-width: 380px) {
@@ -853,17 +966,6 @@
   .admin-organizations-page *::after {
     animation: none !important;
     transition: none !important;
-  }
-}
-
-
-/* Separate membership requests from the next section */
-.admin-membership-requests {
-  margin-bottom: 55px;
-}
-
-@media (max-width: 600px) {
-  .admin-membership-requests {
-    margin-bottom: 38px;
+    scroll-behavior: auto !important;
   }
 }

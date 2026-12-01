@@ -283,3 +283,139 @@
     overflow: visible;
   }
 }
+
+
+
+/* =========================================================
+   PATCH IMPACT — ANIMATIONS & INTERACTION POLISH
+========================================================= */
+
+/* Smooth entrance for patch comparison panels */
+.patch-impact .patch-side,
+.patch-impact .patch-topic {
+  animation: patch-item-enter 0.45s ease both;
+  transition:
+    transform 0.22s ease,
+    border-color 0.22s ease,
+    box-shadow 0.22s ease,
+    background 0.22s ease;
+}
+
+.patch-impact .patch-side:nth-child(2) {
+  animation-delay: 0.08s;
+}
+
+.patch-impact .patch-topic:nth-child(2) {
+  animation-delay: 0.06s;
+}
+
+.patch-impact .patch-topic:nth-child(3) {
+  animation-delay: 0.12s;
+}
+
+.patch-impact .patch-topic:nth-child(4) {
+  animation-delay: 0.18s;
+}
+
+.patch-impact .patch-topic:nth-child(5) {
+  animation-delay: 0.24s;
+}
+
+/* Subtle hover lift */
+.patch-impact .patch-side:hover,
+.patch-impact .patch-topic:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(
+    in srgb,
+    var(--issues-purple) 28%,
+    var(--issues-line)
+  );
+  box-shadow: var(--issues-shadow);
+}
+
+/* Animated before/after sentiment bars */
+.patch-impact .patch-fill {
+  transform-origin: left;
+  animation: patch-bar-grow 0.75s ease both;
+}
+
+/* Smooth verdict badge feedback */
+.patch-impact .patch-verdict {
+  transition:
+    transform 0.2s ease,
+    filter 0.2s ease;
+}
+
+.patch-impact .patch-verdict:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+}
+
+/* Topic button interaction */
+.patch-impact .patch-topic-name {
+  transition: color 0.2s ease;
+}
+
+.patch-impact .patch-topic-name:active {
+  opacity: 0.75;
+}
+
+/* Filter toggle feedback */
+.patch-impact .patch-toggle input {
+  cursor: pointer;
+  transition: accent-color 0.2s ease;
+}
+
+/* Focus visibility */
+.patch-impact button:focus-visible,
+.patch-impact input:focus-visible {
+  outline: 2px solid var(--issues-purple);
+  outline-offset: 3px;
+}
+
+/* Keyframes */
+@keyframes patch-item-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes patch-bar-grow {
+  from {
+    transform: scaleX(0);
+    opacity: 0.5;
+  }
+
+  to {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+/* Accessibility */
+@media (prefers-reduced-motion: reduce) {
+  .patch-impact .patch-side,
+  .patch-impact .patch-topic,
+  .patch-impact .patch-fill {
+    animation: none !important;
+  }
+
+  .patch-impact .patch-side,
+  .patch-impact .patch-topic,
+  .patch-impact .patch-verdict,
+  .patch-impact .patch-topic-name {
+    transition: none !important;
+  }
+
+  .patch-impact .patch-side:hover,
+  .patch-impact .patch-topic:hover,
+  .patch-impact .patch-verdict:hover {
+    transform: none;
+  }
+}

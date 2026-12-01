@@ -75,7 +75,7 @@ interface RecentActivity {
   appId: string;
   gameName: string;
   analyzedAt: string;
-  mode: Mode;
+  mode: Extract<Mode, "player" | "developer">;
   positivePercentage: number;
   negativePercentage: number;
   totalReviews: number;
@@ -131,7 +131,6 @@ function App() {
       String(darkMode)
     );
   }, [darkMode]);
-
 
   useEffect(() => {
     applyMotionPreference(loadPreferences().animations);
@@ -367,20 +366,20 @@ function App() {
   }, [account?.email]);
 
   const recordAnalysis = (
-    result: GameAnalysis,
-    analysisMode: Mode
-  ) => {
+  result: GameAnalysis,
+  mode: Extract<Mode, "player" | "developer">
+) => {
     if (!account?.email) return;
 
     const storageKey =
       `gamescope-analysis-history-${account.email.toLowerCase()}`;
 
-    const newActivity: RecentActivity = {
+      const newActivity: RecentActivity = {
       appId: result.game.appId,
       gameName: result.game.name,
       analyzedAt:
         result.analyzedAt ?? new Date().toISOString(),
-      mode: analysisMode,
+      mode,
       positivePercentage:
         result.summary.positivePercentage,
       negativePercentage:
@@ -496,7 +495,6 @@ function App() {
   const [developerAnalysis, setDeveloperAnalysis] =
     useState<GameAnalysis | null>(null);
 
-
   const clearDeveloperAnalysis = () => {
     setDeveloperAnalyzed(false);
     setDeveloperAppId("");
@@ -515,6 +513,10 @@ function App() {
 
   const [playerAnalysis, setPlayerAnalysis] =
     useState<GameAnalysis | null>(null);
+
+  // Selected Steam library game waiting for Player Home
+  const [libraryGameToAnalyze, setLibraryGameToAnalyze] =
+    useState<{ appId: string; gameName: string } | null>(null);
 
   const clearPlayerAnalysis = () => {
     setPlayerAnalyzed(false);
@@ -637,6 +639,7 @@ function App() {
   const handleLogoClick = () => {
     clearDeveloperAnalysis();
     clearPlayerAnalysis();
+    setLibraryGameToAnalyze(null);
 
     setShowIntro(true);
 
@@ -667,6 +670,32 @@ function App() {
     setPlayerAnalyzed(true);
 
     recordAnalysis(result, "player");
+  };
+
+  // ------------------------------------------
+  // MY LIBRARY: ANALYZE SELECTED GAME
+  // ------------------------------------------
+
+  const handleLibraryAnalyzeGame = (
+    appId: string,
+    gameName: string
+  ) => {
+    if (!canUsePlayer) return;
+
+    setLibraryGameToAnalyze({ appId, gameName });
+    setMode("player");
+    setShowIntro(false);
+
+    sessionStorage.setItem(
+      "gamescope-show-intro",
+      "false"
+    );
+
+    setCurrentPage("player");
+  };
+
+  const handleLibraryGameConsumed = () => {
+    setLibraryGameToAnalyze(null);
   };
 
   // ------------------------------------------
@@ -777,6 +806,7 @@ function App() {
 
       clearPlayerAnalysis();
       clearDeveloperAnalysis();
+      setLibraryGameToAnalyze(null);
 
       setSteamConnected(false);
 
@@ -937,6 +967,8 @@ function App() {
               <PlayerHome
                 {...sharedProps}
                 onAnalyzeGame={handlePlayerAnalysis}
+                libraryGameToAnalyze={libraryGameToAnalyze}
+                onLibraryGameConsumed={handleLibraryGameConsumed}
               />
             )}
 
@@ -946,7 +978,10 @@ function App() {
             isPlayer &&
             mode === "player" &&
             steamConnected && (
-              <MyLibrary {...sharedProps} />
+              <MyLibrary
+                {...sharedProps}
+                onAnalyzeGame={handleLibraryAnalyzeGame}
+              />
             )}
 
           {/* PLAYER-ONLY: COMPARE GAMES */}
@@ -1092,7 +1127,6 @@ function App() {
               />
             )}
 
-
           {/* ADMIN: ORGANIZATION MANAGEMENT */}
           {currentPage === "admin-organizations" &&
             isLoggedIn &&
@@ -1111,7 +1145,9 @@ function App() {
               <Profile
                 {...sharedProps}
                 activityHistory={activityHistory}
+                activityError= ""
                 roles={account.roles}
+                
               />
             )}
 

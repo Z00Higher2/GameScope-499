@@ -19,6 +19,8 @@ interface MyLibraryProps {
   accountEmail: string;
   onLogout: () => void;
   isAdmin?: boolean;
+  onAnalyzeGame: (appId: string, gameName: string) => void;
+
 }
 
 /*
@@ -179,6 +181,7 @@ function MyLibrary({
   accountEmail,
   onLogout,
   isAdmin = false,
+  onAnalyzeGame,
 }: MyLibraryProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [games, setGames] = useState<SteamLibraryGame[]>([]);
@@ -637,11 +640,11 @@ function MyLibrary({
                               </span>
                             </div>
 
-                            <button
+                           <button
                               type="button"
                               className="library-analyze-button"
                               onClick={() =>
-                                setCurrentPage("dashboard")
+                                onAnalyzeGame(game.appId, game.name)
                               }
                             >
                               Analyze Game

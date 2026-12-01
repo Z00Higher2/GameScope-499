@@ -1,20 +1,21 @@
 
 /* =========================================================
    GAMESCOPE — RIGHT GAME FOR PLAYER
-   Compact Personal Game Match
+   PLAYER HOME VISUAL STYLE
 ========================================================= */
 
 .right-for-me {
   --rg-accent: var(--accent-color, #7065ee);
   --rg-accent-hover: var(--accent-hover, #5b50d6);
-  --rg-accent-soft: var(--accent-soft, rgba(112, 101, 238, 0.11));
+  --rg-accent-soft: rgba(112, 101, 238, 0.1);
+  --rg-glow: rgba(112, 101, 238, 0.18);
 
   --rg-bg: #ffffff;
-  --rg-surface: #f7f7fc;
+  --rg-surface: #f8f8fd;
   --rg-surface-hover: #f0effb;
   --rg-text: #202033;
   --rg-muted: #77788d;
-  --rg-border: rgba(112, 101, 238, 0.12);
+  --rg-border: rgba(112, 101, 238, 0.13);
 
   --rg-positive: #20a878;
   --rg-positive-soft: rgba(32, 168, 120, 0.1);
@@ -23,22 +24,40 @@
   --rg-warning: #d99526;
   --rg-warning-soft: rgba(217, 149, 38, 0.11);
 
+  position: relative;
   width: 100%;
   min-width: 0;
   margin: 28px 0;
   padding: clamp(18px, 2.5vw, 30px);
+
   color: var(--rg-text);
-  background: var(--rg-bg);
+
+  background:
+    radial-gradient(
+      circle at 95% 0%,
+      var(--rg-accent-soft),
+      transparent 32%
+    ),
+    var(--rg-bg);
+
   border: 1px solid var(--rg-border);
-  border-radius: 24px;
-  box-shadow: 0 12px 36px rgba(34, 29, 91, 0.045);
+  border-radius: 22px;
+
+  box-shadow:
+    0 14px 38px rgba(34, 29, 91, 0.055),
+    0 0 0 1px rgba(112, 101, 238, 0.025);
+
   font-family: inherit;
+
+  overflow: hidden;
+
+  animation: rg-fade-in 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+
   transition:
-    background-color 0.3s ease,
+    background 0.3s ease,
     color 0.3s ease,
     border-color 0.3s ease,
     box-shadow 0.3s ease;
-  animation: rg-fade-in 0.55s ease both;
 }
 
 .right-for-me *,
@@ -47,7 +66,44 @@
   box-sizing: border-box;
 }
 
+/* Top accent line */
+
+.right-for-me::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 2px;
+
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--rg-accent),
+    #a16cf5,
+    transparent
+  );
+
+  box-shadow: 0 0 15px var(--rg-glow);
+}
+
+/* =========================================================
+   ANIMATIONS
+========================================================= */
+
 @keyframes rg-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes rg-section-enter {
   from {
     opacity: 0;
     transform: translateY(12px);
@@ -59,60 +115,16 @@
   }
 }
 
-/* =========================================================
-   HEADER
-========================================================= */
+@keyframes rg-verdict-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
 
-.right-for-me-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 20px;
-  padding-bottom: 24px;
-  border-bottom: 1px solid var(--rg-border);
-}
-
-.right-for-me-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  margin-bottom: 9px;
-  color: var(--rg-accent);
-  font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-}
-
-.right-for-me-header h2 {
-  margin: 0;
-  color: var(--rg-text);
-  font-size: clamp(1.35rem, 2.5vw, 1.9rem);
-  font-weight: 800;
-  line-height: 1.25;
-  letter-spacing: -0.045em;
-  overflow-wrap: anywhere;
-}
-
-.right-for-me-header p {
-  max-width: 600px;
-  margin: 10px 0 0;
-  color: var(--rg-muted);
-  font-size: 0.92rem;
-  line-height: 1.65;
-}
-
-.right-for-me-icon {
-  display: grid;
-  flex: 0 0 48px;
-  width: 48px;
-  height: 48px;
-  place-items: center;
-  color: white;
-  background: linear-gradient(135deg, #8b80ff, #6355dd);
-  border-radius: 16px;
-  box-shadow: 0 8px 20px rgba(112, 101, 238, 0.23);
-  font-size: 1.55rem;
-  animation: rg-icon-glow 3s ease-in-out infinite;
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 @keyframes rg-icon-glow {
@@ -125,6 +137,107 @@
   }
 }
 
+@keyframes rg-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* =========================================================
+   HEADER
+========================================================= */
+
+.right-for-me-header {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+
+  padding-bottom: 24px;
+
+  border-bottom: 1px solid var(--rg-border);
+
+  animation: rg-section-enter 0.6s 0.05s ease both;
+}
+
+.right-for-me-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+
+  margin-bottom: 10px;
+
+  color: var(--rg-accent);
+
+  font-size: 0.7rem;
+  font-weight: 850;
+  letter-spacing: 0.16em;
+}
+
+.right-for-me-eyebrow::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+
+  background: var(--rg-positive);
+  box-shadow: 0 0 10px rgba(32, 168, 120, 0.5);
+}
+
+.right-for-me-header h2 {
+  margin: 0;
+
+  color: var(--rg-text);
+
+  font-size: clamp(1.35rem, 2.5vw, 1.9rem);
+  font-weight: 850;
+  line-height: 1.25;
+  letter-spacing: -0.045em;
+
+  overflow-wrap: anywhere;
+}
+
+.right-for-me-header p {
+  max-width: 600px;
+  margin: 10px 0 0;
+
+  color: var(--rg-muted);
+
+  font-size: 0.9rem;
+  line-height: 1.7;
+}
+
+.right-for-me-icon {
+  display: grid;
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+
+  color: #fff;
+
+  background: linear-gradient(
+    135deg,
+    var(--rg-accent),
+    #a16cf5
+  );
+
+  border-radius: 15px;
+
+  box-shadow: 0 8px 22px var(--rg-glow);
+
+  font-size: 1.5rem;
+
+  animation: rg-icon-glow 3s ease-in-out infinite;
+
+  transition: transform 0.3s ease;
+}
+
+.right-for-me-icon:hover {
+  transform: rotate(-7deg) scale(1.06);
+}
+
 /* =========================================================
    MAIN LAYOUT
 ========================================================= */
@@ -134,7 +247,8 @@
   grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
   align-items: start;
   gap: 24px;
-  padding-top: 24px;
+
+  padding-top: 25px;
 }
 
 .right-for-me-preferences,
@@ -145,23 +259,35 @@
   gap: 15px;
 }
 
+.right-for-me-preferences {
+  animation: rg-section-enter 0.65s 0.12s ease both;
+}
+
+.right-for-me-results {
+  animation: rg-section-enter 0.65s 0.2s ease both;
+}
+
 .right-for-me-section-title {
   margin-bottom: 2px;
 }
 
 .right-for-me-section-title h3 {
   margin: 0;
+
   color: var(--rg-text);
+
   font-size: 1.05rem;
-  font-weight: 800;
-  letter-spacing: -0.025em;
+  font-weight: 850;
+  letter-spacing: -0.03em;
 }
 
 .right-for-me-section-title p {
-  margin: 5px 0 0;
+  margin: 6px 0 0;
+
   color: var(--rg-muted);
-  font-size: 0.82rem;
-  line-height: 1.5;
+
+  font-size: 0.8rem;
+  line-height: 1.6;
 }
 
 /* =========================================================
@@ -169,20 +295,33 @@
 ========================================================= */
 
 .right-for-me-priority {
-  padding: 15px;
+  position: relative;
+  padding: 16px;
+
   background: var(--rg-surface);
-  border: 1px solid transparent;
-  border-radius: 16px;
+
+  border: 1px solid var(--rg-border);
+  border-radius: 15px;
+
   transition:
-    background-color 0.25s ease,
+    background 0.25s ease,
     border-color 0.25s ease,
-    transform 0.25s ease;
+    transform 0.25s ease,
+    box-shadow 0.25s ease;
 }
 
 .right-for-me-priority:hover {
   background: var(--rg-surface-hover);
-  border-color: var(--rg-border);
+
+  border-color: color-mix(
+    in srgb,
+    var(--rg-accent) 25%,
+    var(--rg-border)
+  );
+
   transform: translateY(-2px);
+
+  box-shadow: 0 8px 20px var(--rg-glow);
 }
 
 .right-for-me-priority-heading {
@@ -197,9 +336,20 @@
   width: 36px;
   height: 36px;
   place-items: center;
+
   background: var(--rg-accent-soft);
   border-radius: 11px;
+
   font-size: 1.05rem;
+
+  transition:
+    transform 0.25s ease,
+    background 0.25s ease;
+}
+
+.right-for-me-priority:hover .right-for-me-category-icon {
+  transform: scale(1.08);
+  background: color-mix(in srgb, var(--rg-accent) 17%, transparent);
 }
 
 .right-for-me-priority-heading > div {
@@ -209,23 +359,32 @@
 
 .right-for-me-priority-heading strong {
   display: block;
+
   color: var(--rg-text);
+
   font-size: 0.88rem;
-  font-weight: 750;
+  font-weight: 800;
   line-height: 1.4;
 }
 
 .right-for-me-priority-heading p {
   margin: 4px 0 0;
+
   color: var(--rg-muted);
+
   font-size: 0.75rem;
-  line-height: 1.5;
+  line-height: 1.55;
 }
+
+/* =========================================================
+   PRIORITY LEVEL BUTTONS
+========================================================= */
 
 .right-for-me-levels {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 8px;
+
   margin-top: 15px;
 }
 
@@ -234,18 +393,24 @@
   min-width: 0;
   min-height: 37px;
   place-items: center;
+
   padding: 7px;
+
   color: var(--rg-muted);
   background: var(--rg-bg);
+
   border: 1px solid var(--rg-border);
-  border-radius: 10px;
+  border-radius: 9px;
+
   font: inherit;
   font-size: 0.82rem;
-  font-weight: 750;
+  font-weight: 800;
+
   cursor: pointer;
+
   transition:
     color 0.2s ease,
-    background-color 0.2s ease,
+    background 0.2s ease,
     border-color 0.2s ease,
     transform 0.2s ease,
     box-shadow 0.2s ease;
@@ -258,14 +423,28 @@
 }
 
 .right-for-me-levels button.selected {
-  color: white;
-  background: var(--rg-accent);
+  color: #fff;
+
+  background: linear-gradient(
+    135deg,
+    var(--rg-accent),
+    var(--rg-accent-hover)
+  );
+
   border-color: var(--rg-accent);
-  box-shadow: 0 4px 12px rgba(112, 101, 238, 0.24);
+
+  box-shadow:
+    0 5px 14px var(--rg-glow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15);
+}
+
+.right-for-me-levels button.selected:hover {
+  color: #fff;
+  box-shadow: 0 8px 19px var(--rg-glow);
 }
 
 .right-for-me-levels button:focus-visible {
-  outline: 3px solid rgba(112, 101, 238, 0.35);
+  outline: 2px solid var(--rg-accent);
   outline-offset: 3px;
 }
 
@@ -273,7 +452,9 @@
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  margin-top: 7px;
+
+  margin-top: 8px;
+
   color: var(--rg-muted);
   font-size: 0.68rem;
 }
@@ -285,87 +466,126 @@
 .right-for-me-verdict {
   position: relative;
   overflow: hidden;
-  padding: 20px;
-  background: var(--rg-accent-soft);
+
+  padding: 21px;
+
+  background:
+    linear-gradient(
+      135deg,
+      var(--rg-accent-soft),
+      transparent
+    ),
+    var(--rg-surface);
+
   border: 1px solid var(--rg-border);
-  border-radius: 18px;
-  animation: rg-verdict-in 0.35s ease both;
+  border-radius: 17px;
+
+  animation: rg-verdict-in 0.4s ease both;
+
+  transition:
+    border-color 0.25s ease,
+    box-shadow 0.25s ease,
+    transform 0.25s ease;
 }
 
-@keyframes rg-verdict-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+.right-for-me-verdict:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 25px var(--rg-glow);
 }
 
 .right-for-me-verdict::after {
   position: absolute;
   top: -35px;
   right: -35px;
-  width: 115px;
-  height: 115px;
+
+  width: 125px;
+  height: 125px;
+
   background: currentColor;
   border-radius: 50%;
+
   content: "";
   opacity: 0.035;
+
   pointer-events: none;
 }
 
 .right-for-me-verdict-label {
   display: block;
-  margin-bottom: 8px;
+  margin-bottom: 9px;
+
   color: var(--rg-muted);
-  font-size: 0.66rem;
-  font-weight: 800;
-  letter-spacing: 0.13em;
+
+  font-size: 0.65rem;
+  font-weight: 850;
+  letter-spacing: 0.15em;
 }
 
 .right-for-me-verdict h3 {
   margin: 0;
+
   color: var(--rg-accent);
+
   font-size: clamp(1.2rem, 2vw, 1.5rem);
-  font-weight: 850;
-  letter-spacing: -0.04em;
+  font-weight: 900;
+  letter-spacing: -0.045em;
   line-height: 1.3;
 }
 
 .right-for-me-verdict p {
-  margin: 9px 0 0;
+  margin: 10px 0 0;
+
   color: var(--rg-text);
-  font-size: 0.86rem;
-  line-height: 1.65;
+
+  font-size: 0.85rem;
+  line-height: 1.7;
 }
+
+/* Positive verdict */
 
 .right-for-me-verdict.good {
   color: var(--rg-positive);
-  background: var(--rg-positive-soft);
-  border-color: rgba(32, 168, 120, 0.2);
+  background: linear-gradient(
+    135deg,
+    rgba(32, 168, 120, 0.1),
+    transparent
+  );
+
+  border-color: rgba(32, 168, 120, 0.22);
 }
 
 .right-for-me-verdict.good h3 {
   color: var(--rg-positive);
 }
 
+/* Mixed verdict */
+
 .right-for-me-verdict.mixed {
   color: var(--rg-warning);
-  background: var(--rg-warning-soft);
-  border-color: rgba(217, 149, 38, 0.2);
+  background: linear-gradient(
+    135deg,
+    rgba(217, 149, 38, 0.11),
+    transparent
+  );
+
+  border-color: rgba(217, 149, 38, 0.22);
 }
 
 .right-for-me-verdict.mixed h3 {
   color: var(--rg-warning);
 }
 
+/* Caution verdict */
+
 .right-for-me-verdict.caution {
   color: var(--rg-negative);
-  background: var(--rg-negative-soft);
-  border-color: rgba(228, 91, 103, 0.2);
+  background: linear-gradient(
+    135deg,
+    rgba(228, 91, 103, 0.1),
+    transparent
+  );
+
+  border-color: rgba(228, 91, 103, 0.22);
 }
 
 .right-for-me-verdict.caution h3 {
@@ -381,9 +601,24 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 14px 16px;
+
+  padding: 15px 17px;
+
   background: var(--rg-surface);
+
+  border: 1px solid var(--rg-border);
   border-radius: 14px;
+
+  transition:
+    border-color 0.25s ease,
+    transform 0.25s ease,
+    box-shadow 0.25s ease;
+}
+
+.right-for-me-evidence-count:hover {
+  border-color: var(--rg-accent);
+  transform: translateY(-2px);
+  box-shadow: 0 7px 18px var(--rg-glow);
 }
 
 .right-for-me-evidence-count > div {
@@ -393,10 +628,11 @@
 }
 
 .right-for-me-evidence-count strong {
-  color: var(--rg-text);
-  font-size: 1.35rem;
-  font-weight: 850;
-  letter-spacing: -0.04em;
+  color: var(--rg-accent);
+
+  font-size: 1.4rem;
+  font-weight: 900;
+  letter-spacing: -0.045em;
   font-variant-numeric: tabular-nums;
 }
 
@@ -418,25 +654,34 @@
 .right-for-me-evidence-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: 11px;
 }
 
 .right-for-me-evidence-card {
   min-width: 0;
-  padding: 14px;
+  padding: 15px;
+
   background: var(--rg-surface);
-  border: 1px solid transparent;
-  border-radius: 15px;
+
+  border: 1px solid var(--rg-border);
+  border-radius: 14px;
+
+  animation: rg-section-enter 0.45s ease both;
+
   transition:
-    background-color 0.25s ease,
+    background 0.25s ease,
     border-color 0.25s ease,
-    transform 0.25s ease;
+    transform 0.25s ease,
+    box-shadow 0.25s ease;
 }
 
 .right-for-me-evidence-card:hover {
   background: var(--rg-surface-hover);
-  border-color: var(--rg-border);
-  transform: translateY(-2px);
+  border-color: var(--rg-accent);
+
+  transform: translateY(-3px);
+
+  box-shadow: 0 9px 22px var(--rg-glow);
 }
 
 .right-for-me-evidence-heading {
@@ -455,25 +700,32 @@
 
 .right-for-me-evidence-heading strong {
   color: var(--rg-text);
+
   font-size: 0.8rem;
-  font-weight: 750;
-  line-height: 1.4;
+  font-weight: 800;
+  line-height: 1.45;
+
   overflow-wrap: anywhere;
 }
 
 .right-for-me-priority-tag {
   width: fit-content;
-  padding: 3px 7px;
+  padding: 4px 8px;
+
   color: var(--rg-accent);
   background: var(--rg-accent-soft);
+
   border-radius: 6px;
-  font-size: 0.65rem;
-  font-weight: 750;
+
+  font-size: 0.64rem;
+  font-weight: 800;
 }
 
 .right-for-me-mention-count {
   flex-shrink: 0;
+
   color: var(--rg-muted);
+
   font-size: 0.67rem;
   white-space: nowrap;
 }
@@ -482,17 +734,21 @@
   display: flex;
   flex-wrap: wrap;
   gap: 7px;
-  margin-top: 13px;
+
+  margin-top: 14px;
 }
 
 .right-for-me-mini-stats span {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 5px 7px;
+
+  padding: 5px 8px;
+
   border-radius: 7px;
-  font-size: 0.68rem;
-  font-weight: 750;
+
+  font-size: 0.67rem;
+  font-weight: 800;
 }
 
 .right-for-me-mini-stats .positive {
@@ -506,15 +762,16 @@
 }
 
 /* =========================================================
-   REVIEW HIGHLIGHTS — MAXIMUM THREE QUOTES
+   REVIEW HIGHLIGHTS
 ========================================================= */
 
 .right-for-me-quotes {
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 10px;
-  margin-top: 4px;
+  gap: 11px;
+
+  margin-top: 5px;
 }
 
 .right-for-me-quotes .right-for-me-section-title {
@@ -525,26 +782,44 @@
 .right-for-me-evidence-card blockquote {
   min-width: 0;
   margin: 0;
-  padding: 13px 15px;
+  padding: 14px 15px;
+
   color: var(--rg-text);
   background: var(--rg-surface);
+
   border: 1px solid var(--rg-border);
   border-left: 3px solid var(--rg-negative);
   border-radius: 0 12px 12px 0;
-  font-size: 0.8rem;
-  line-height: 1.65;
+
+  font-size: 0.79rem;
+  line-height: 1.7;
+
   overflow-wrap: anywhere;
-  animation: rg-fade-in 0.35s ease both;
+
+  animation: rg-section-enter 0.4s ease both;
+
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.2s ease;
+}
+
+.right-for-me-quotes blockquote:hover,
+.right-for-me-evidence-card blockquote:hover {
+  background: var(--rg-surface-hover);
+  transform: translateX(2px);
 }
 
 .right-for-me-quotes blockquote > span,
 .right-for-me-evidence-card blockquote > span {
   display: block;
-  margin-bottom: 6px;
+  margin-bottom: 7px;
+
   color: var(--rg-negative);
-  font-size: 0.67rem;
-  font-weight: 800;
-  letter-spacing: 0.035em;
+
+  font-size: 0.66rem;
+  font-weight: 850;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
 }
 
@@ -569,43 +844,51 @@
   align-items: center;
   justify-content: center;
   gap: 10px;
+
   padding: 22px;
+
   color: var(--rg-text);
   background: var(--rg-surface);
-  border-radius: 16px;
+
+  border: 1px solid var(--rg-border);
+  border-radius: 15px;
+
   text-align: center;
 }
 
 .right-for-me-state strong {
   font-size: 0.92rem;
+  font-weight: 800;
 }
 
 .right-for-me-state p {
   max-width: 420px;
   margin: 0;
+
   color: var(--rg-muted);
+
   font-size: 0.82rem;
-  line-height: 1.6;
+  line-height: 1.65;
+
   overflow-wrap: anywhere;
 }
 
 .right-for-me-spinner {
-  width: 29px;
-  height: 29px;
+  width: 30px;
+  height: 30px;
+
   border: 3px solid var(--rg-border);
   border-top-color: var(--rg-accent);
+
   border-radius: 50%;
+
   animation: rg-spin 0.75s linear infinite;
 }
 
-@keyframes rg-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 .right-for-me-error {
+  color: var(--rg-negative);
   background: var(--rg-negative-soft);
+  border-color: rgba(228, 91, 103, 0.2);
 }
 
 /* =========================================================
@@ -614,11 +897,14 @@
 
 .right-for-me-disclaimer {
   margin: 2px 0 0;
-  padding-top: 13px;
+  padding-top: 14px;
+
   color: var(--rg-muted);
+
   border-top: 1px solid var(--rg-border);
-  font-size: 0.72rem;
-  line-height: 1.65;
+
+  font-size: 0.71rem;
+  line-height: 1.7;
 }
 
 /* =========================================================
@@ -629,6 +915,7 @@
   --rg-accent: var(--accent-color, #8b80ff);
   --rg-accent-hover: var(--accent-hover, #a096ff);
   --rg-accent-soft: rgba(139, 128, 255, 0.12);
+  --rg-glow: rgba(139, 128, 255, 0.15);
 
   --rg-bg: #11121b;
   --rg-surface: #191a27;
@@ -644,14 +931,28 @@
   --rg-warning: #f1bd61;
   --rg-warning-soft: rgba(241, 189, 97, 0.1);
 
-  background: var(--rg-bg);
+  background:
+    radial-gradient(
+      circle at 95% 0%,
+      rgba(139, 128, 255, 0.1),
+      transparent 32%
+    ),
+    var(--rg-bg);
+
   border-color: var(--rg-border);
-  box-shadow: 0 15px 40px rgba(0, 0, 0, 0.16);
+
+  box-shadow: 0 15px 40px rgba(0, 0, 0, 0.2);
 }
 
 .right-for-me-dark .right-for-me-levels button {
+  color: var(--rg-muted);
   background: #131420;
   border-color: var(--rg-border);
+}
+
+.right-for-me-dark .right-for-me-levels button:hover {
+  color: var(--rg-accent);
+  border-color: var(--rg-accent);
 }
 
 .right-for-me-dark .right-for-me-levels button.selected {
@@ -664,6 +965,12 @@
   color: var(--rg-text);
 }
 
+.right-for-me-dark .right-for-me-evidence-card,
+.right-for-me-dark .right-for-me-priority,
+.right-for-me-dark .right-for-me-evidence-count {
+  background: var(--rg-surface);
+}
+
 /* =========================================================
    RESPONSIVE
 ========================================================= */
@@ -671,7 +978,7 @@
 @media (max-width: 900px) {
   .right-for-me-layout {
     grid-template-columns: minmax(0, 1fr);
-    gap: 28px;
+    gap: 27px;
   }
 
   .right-for-me-preferences,
@@ -693,9 +1000,9 @@
   }
 
   .right-for-me-icon {
-    flex-basis: 38px;
-    width: 38px;
-    height: 38px;
+    flex-basis: 39px;
+    width: 39px;
+    height: 39px;
     border-radius: 12px;
     font-size: 1.2rem;
   }
@@ -705,7 +1012,7 @@
   }
 
   .right-for-me-header p {
-    font-size: 0.82rem;
+    font-size: 0.81rem;
   }
 
   .right-for-me-layout {
@@ -714,7 +1021,16 @@
   }
 
   .right-for-me-priority {
-    padding: 12px;
+    padding: 13px;
+  }
+
+  .right-for-me-levels {
+    gap: 6px;
+  }
+
+  .right-for-me-levels button {
+    min-height: 35px;
+    padding: 6px;
   }
 
   .right-for-me-evidence-list {
@@ -732,7 +1048,7 @@
   }
 
   .right-for-me-verdict {
-    padding: 16px;
+    padding: 17px;
   }
 
   .right-for-me-verdict h3 {
@@ -741,8 +1057,47 @@
 
   .right-for-me-quotes blockquote {
     padding: 12px;
-    font-size: 0.78rem;
+    font-size: 0.77rem;
   }
+}
+
+@media (max-width: 360px) {
+  .right-for-me {
+    padding: 13px;
+  }
+
+  .right-for-me-header h2 {
+    font-size: 1.15rem;
+  }
+
+  .right-for-me-levels {
+    gap: 4px;
+  }
+
+  .right-for-me-levels button {
+    font-size: 0.75rem;
+  }
+
+  .right-for-me-level-labels {
+    font-size: 0.62rem;
+  }
+}
+
+/* =========================================================
+   ACCESSIBILITY
+========================================================= */
+
+.right-for-me button:focus-visible {
+  outline: 2px solid var(--rg-accent);
+  outline-offset: 3px;
+}
+
+.right-for-me button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.right-for-me button:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -752,7 +1107,16 @@
   .right-for-me *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .right-for-me-priority:hover,
+  .right-for-me-verdict:hover,
+  .right-for-me-evidence-card:hover,
+  .right-for-me-evidence-count:hover,
+  .right-for-me-quotes blockquote:hover,
+  .right-for-me-evidence-card blockquote:hover {
+    transform: none;
   }
 }
