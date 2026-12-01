@@ -187,10 +187,6 @@
   background: var(--t-faint);
 }
 
-.settings-compact .term-row {
-  min-height: 42px;
-}
-
 .term-label {
   min-width: 0;
   color: var(--t-accent);
@@ -450,10 +446,6 @@
 
 .term-footer-actions button {
   color: var(--t-accent);
-}
-
-.settings-reduced-motion .term-main * {
-  transition: none;
 }
 
 /* Narrower screens stack everything in one column */

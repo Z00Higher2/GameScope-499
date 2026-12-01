@@ -1,10 +1,11 @@
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Navbar from "./Navbar";
 import { getReviewCards } from "../api";
 import type { GameAnalysis, ReviewCard } from "../api";
 import type { Page, Mode } from "../type";
 import { loadPreferences } from "../preferences";
+import GameThumb from "./GameThumb";
 import "./Reviews.css";
 
 interface ReviewsProps {
@@ -27,23 +28,19 @@ interface ReviewsProps {
 
 type Review = ReviewCard;
 
-const signalIcons: Record<string, string> = {
-  Inventory: "▦",
-  Performance: "◒",
-  Bugs: "⚠",
-  Multiplayer: "◉",
-  Story: "✎",
-  Combat: "⚔",
-  Sound: "♫",
-  Graphics: "◐",
-  Content: "▤",
-  Progression: "▲",
-  Price: "◈",
-  Controls: "◎",
-  UI: "▣",
-  Difficulty: "◭",
-  Developers: "⚙",
-};
+// Reviews added to the feed each time you reach the bottom
+const FEED_PAGE = 20;
+
+// Long reviews show this many characters before "Read more"
+const FULL_PREVIEW = 700;
+
+const SORT_OPTIONS: [string, string][] = [
+  ["quality", "Top quality"],
+  ["helpful", "Most helpful"],
+  ["playtime", "Most playtime"],
+  ["newest", "Newest first"],
+  ["oldest", "Oldest first"],
+];
 
 function formatNumber(value: number): string {
   return Number.isFinite(value) ? value.toLocaleString() : "0";
@@ -101,6 +98,56 @@ function formatRelativeTime(createdAt: string | null): string {
   return `${years} ${years === 1 ? "year" : "years"} ago`;
 }
 
+/*
+ * The review's most useful sentence: the first one that mentions a
+ * detected topic, otherwise its opening sentence. Returns the words to
+ * highlight too ("Bugs" matches "bug", "bugs", "buggy").
+ */
+function keyLine(text: string, signals: string[]): { line: string; terms: string[] } {
+  const terms = signals
+    .map((signal) => signal.toLowerCase().replace(/s$/, ""))
+    .filter((term) => term.length >= 2);
+  const sentences = text
+    .split(/(?<=[.!?])\s+|\n+/)
+    .map((sentence) => sentence.trim())
+    .filter(Boolean);
+
+  const mentionsTopic = (sentence: string) =>
+    terms.some((term) => new RegExp(`\\b${term}`, "i").test(sentence));
+
+  const picked =
+    sentences.find(mentionsTopic) ?? sentences[0] ?? text.trim();
+  const line = picked.length > 240 ? `${picked.slice(0, 237).trimEnd()}...` : picked;
+
+  return { line, terms };
+}
+
+function Highlighted({ text, terms }: { text: string; terms: string[] }) {
+  if (terms.length === 0) return <>{text}</>;
+
+  const pattern = new RegExp(`(\\b(?:${terms.join("|")})\\w*)`, "gi");
+
+  return (
+    <>
+      {text.split(pattern).map((part, index) =>
+        index % 2 === 1 ? <mark key={index}>{part}</mark> : part
+      )}
+    </>
+  );
+}
+
+function ThumbIcon({ up }: { up: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      className={up ? "" : "rv-thumb-down"}
+    >
+      <path d="M7 11v9H4v-9h3Zm2 9h8.2a2 2 0 0 0 2-1.6l1.3-6.4A2 2 0 0 0 18.5 9.6H14l.8-3.9A1.6 1.6 0 0 0 13.2 4L9 11v9Z" />
+    </svg>
+  );
+}
+
 function Reviews({
   darkMode,
   setDarkMode,
@@ -130,6 +177,12 @@ function Reviews({
   const [reviewCards, setReviewCards] = useState<Review[]>([]);
   const [isLoading, setIsLoading] = useState(analyzed);
   const [loadError, setLoadError] = useState("");
+
+  const [shownCount, setShownCount] = useState(FEED_PAGE);
+  const [expanded, setExpanded] = useState<Set<number>>(new Set());
+  const [sortOpen, setSortOpen] = useState(false);
+  const [fullyOpen, setFullyOpen] = useState<Set<number>>(new Set());
+  const feedEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!analyzed || !analyzedAppId) {
@@ -166,10 +219,7 @@ function Reviews({
     analysis?.game.name ||
     (analyzedAppId ? `Steam Game ${analyzedAppId}` : "No game selected");
 
-  const playerSignals = (analysis?.playerSignals ?? []).map((signal) => ({
-    ...signal,
-    icon: signalIcons[signal.name] ?? "◆",
-  }));
+  const playerSignals = analysis?.playerSignals ?? [];
 
   const visibleReviews = useMemo(
     () =>
@@ -284,6 +334,53 @@ function Reviews({
     activeSignal,
   ]);
 
+  // Start the feed from the top whenever the filters change
+  useEffect(() => {
+    setShownCount(FEED_PAGE);
+  }, [filteredReviews]);
+
+  // Load the next batch as the bottom of the feed comes into view
+  useEffect(() => {
+    const end = feedEndRef.current;
+    if (!end || shownCount >= filteredReviews.length) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setShownCount((count) => count + FEED_PAGE);
+        }
+      },
+      { rootMargin: "600px 0px" }
+    );
+
+    observer.observe(end);
+    return () => observer.disconnect();
+  }, [shownCount, filteredReviews.length]);
+
+  const toggleExpanded = (id: number) => {
+    setExpanded((current) => {
+      const next = new Set(current);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  };
+
+  const toggleFullyOpen = (id: number) => {
+    setFullyOpen((current) => {
+      const next = new Set(current);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  };
+
   const handleSignalClick = (signal: string) => {
     setActiveSignal((current) =>
       current === signal ? null : signal
@@ -319,767 +416,448 @@ function Reviews({
   const clampScore = (score: number) =>
     Math.max(0, Math.min(score, 100));
 
-  const getSortLabel = () => {
-    switch (sortBy) {
-      case "quality":
-        return "quality";
-      case "helpful":
-        return "helpfulness";
-      case "playtime":
-        return "playtime";
-      case "newest":
-        return "newest first";
-      case "oldest":
-        return "oldest first";
-      default:
-        return sortBy;
-    }
-  };
+  const pageClass = `reviews-page ${
+    mode === "developer" ? "rv-dev" : "rv-player"
+  } ${darkMode ? "dark-mode" : ""}`;
+
+  const navbar = (
+    <Navbar
+      darkMode={darkMode}
+      setDarkMode={setDarkMode}
+      currentPage={currentPage}
+      setCurrentPage={setCurrentPage}
+      onLogoClick={onLogoClick}
+      mode={mode}
+      setMode={setMode}
+      isLoggedIn={isLoggedIn}
+      steamConnected={steamConnected}
+      accountEmail={accountEmail}
+      onLogout={onLogout}
+      isAdmin={isAdmin}
+    />
+  );
 
   if (isLoading) {
     return (
-      <main className={`reviews-page ${darkMode ? "dark-mode" : ""}`}>
-        <Navbar
-          darkMode={darkMode}
-          setDarkMode={setDarkMode}
-          currentPage={currentPage}
-          setCurrentPage={setCurrentPage}
-          onLogoClick={onLogoClick}
-          mode={mode}
-          setMode={setMode}
-          isLoggedIn={isLoggedIn}
-          steamConnected={steamConnected}
-          accountEmail={accountEmail}
-          onLogout={onLogout}
-          isAdmin={isAdmin}
-        />
+      <main className={pageClass}>
+        {navbar}
 
-        <section className="reviews-loading" aria-live="polite">
-          <div className="reviews-loading-content">
-            <div className="reviews-loading-icon">
-              <span />
-            </div>
-
-            <span className="reviews-eyebrow">PLAYER TELEMETRY</span>
-            <h1>ANALYZING REVIEW DATA...</h1>
-
-            <p>
-              Processing player feedback and identifying meaningful signals.
-            </p>
-
-            <div className="reviews-loading-line">
-              <span />
-            </div>
-
-            <small>
-              GAME: {gameName.toUpperCase()} {" • "} APP ID: {analyzedAppId}
-            </small>
-          </div>
+        <section className="rv-state" aria-live="polite">
+          <span className="rv-spinner" aria-hidden="true" />
+          <h1>Loading reviews...</h1>
+          <p>
+            {gameName} · App ID {analyzedAppId}
+          </p>
         </section>
       </main>
     );
   }
 
+  const shownReviews = filteredReviews.slice(0, shownCount);
+
   return (
-    <main className={`reviews-page ${darkMode ? "dark-mode" : ""}`}>
-      <Navbar
-        darkMode={darkMode}
-        setDarkMode={setDarkMode}
-        currentPage={currentPage}
-        setCurrentPage={setCurrentPage}
-        onLogoClick={onLogoClick}
-        mode={mode}
-        setMode={setMode}
-        isLoggedIn={isLoggedIn}
-        steamConnected={steamConnected}
-        accountEmail={accountEmail}
-        onLogout={onLogout}
-        isAdmin={isAdmin}
-      />
+    <main className={pageClass}>
+      {navbar}
 
       {!analyzed ? (
-        <section className="reviews-empty reviews-animate reviews-animate-1">
-          <div className="reviews-empty-icon">◉</div>
-          <span className="reviews-eyebrow">PLAYER TELEMETRY</span>
-          <h1>No Game Analyzed</h1>
+        <section className="rv-state">
+          <h1>No game analyzed</h1>
           <p>
-            Analyze a Steam game from the Dashboard to view individual player
-            feedback, review quality, and developer signals.
+            Analyze a Steam game from the Dashboard to see what players are
+            saying about it.
           </p>
           <button
             type="button"
-            onClick={() => setCurrentPage("dashboard")}
+            onClick={() => setCurrentPage(mode === "developer" ? "dashboard" : "player")}
           >
-            Go to Dashboard
+            {mode === "developer" ? "Go to Dashboard" : "Go to Player Home"}
           </button>
         </section>
       ) : loadError ? (
-        <section className="reviews-empty reviews-animate reviews-animate-1">
-          <div className="reviews-empty-icon">!</div>
-          <span className="reviews-eyebrow">PLAYER TELEMETRY</span>
-          <h1>Couldn't Load Reviews</h1>
+        <section className="rv-state">
+          <h1>Couldn't load reviews</h1>
           <p>{loadError}</p>
           <button
             type="button"
-            onClick={() => setCurrentPage("dashboard")}
+            onClick={() => setCurrentPage(mode === "developer" ? "dashboard" : "player")}
           >
-            Go to Dashboard
+            Go back
           </button>
         </section>
       ) : (
-        <div className="reviews-container">
+        <div className="rv-container">
           {/* HEADER */}
-          <section className="reviews-header reviews-animate reviews-animate-1">
+          <section className="rv-header">
             <div>
-              <p className="reviews-eyebrow">PLAYER FEEDBACK</p>
+              <p className="rv-eyebrow">PLAYER FEEDBACK</p>
               <h1>Reviews</h1>
-              <p className="reviews-subtitle">
-                Explore the player feedback behind the analysis. GameScope
-                ranks reviews by quality, detail, engagement, and actionable
-                information.
+              <p className="rv-subtitle">
+                The player feedback behind the analysis, ranked by quality,
+                detail and engagement.
               </p>
             </div>
 
-            <div className="reviews-current-game">
-              <div className="reviews-live-status">
-                <span className="reviews-live-dot" />
-                <span>LIVE ANALYSIS</span>
+            <div className="rv-game-card">
+              <GameThumb className="rv-game-thumb" appId={analyzedAppId} name={gameName} />
+              <div className="rv-game-info">
+                <span className="rv-live">
+                  <span className="rv-live-dot" />
+                  LIVE ANALYSIS
+                </span>
+                <strong>{gameName}</strong>
+                <small>Steam App ID {analyzedAppId}</small>
               </div>
-              <strong>{gameName}</strong>
-              <small>STEAM APP ID: {analyzedAppId}</small>
             </div>
           </section>
 
           {/* REVIEW INTELLIGENCE */}
-          <section className="reviews-intelligence reviews-animate reviews-animate-2">
-            <div className="reviews-intelligence-header">
+          <section className="rv-card rv-intel">
+            <div className="rv-card-header">
               <div>
-                <span className="section-label">REVIEW INTELLIGENCE</span>
+                <span className="rv-label">REVIEW INTELLIGENCE</span>
                 <h2>Feedback Overview</h2>
               </div>
-              <span className="reviews-intelligence-status">
-                ANALYSIS COMPLETE
-              </span>
+              <span className="rv-pill">ANALYSIS COMPLETE</span>
             </div>
 
-            <div className="reviews-intelligence-grid">
-              <div className="intelligence-stat">
-                <span>TOTAL REVIEWS</span>
+            <div className="rv-stats">
+              <div className="rv-stat">
+                <span>Total reviews</span>
                 <strong>{formatNumber(totalReviews)}</strong>
-                <small>REVIEWS ANALYZED</small>
+                <small>Reviews analyzed</small>
               </div>
 
-              <div className="intelligence-stat positive-stat">
-                <span>POSITIVE</span>
+              <div className="rv-stat">
+                <span>Positive</span>
                 <strong>{formatNumber(positiveReviews)}</strong>
-                <small>{positivePercentage}% OF REVIEWS</small>
+                <small>{positivePercentage}% of reviews</small>
+                <div className="rv-bar">
+                  <div style={{ width: `${clampScore(positivePercentage)}%` }} />
+                </div>
               </div>
 
-              <div className="intelligence-stat negative-stat">
-                <span>NEGATIVE</span>
+              <div className="rv-stat">
+                <span>Negative</span>
                 <strong>{formatNumber(negativeReviews)}</strong>
-                <small>{negativePercentage}% OF REVIEWS</small>
+                <small>{negativePercentage}% of reviews</small>
+                <div className="rv-bar rv-bar-muted">
+                  <div style={{ width: `${clampScore(negativePercentage)}%` }} />
+                </div>
               </div>
 
-              <div className="intelligence-stat quality-stat">
-                <span>QUALITY SCORE</span>
+              <div className="rv-stat">
+                <span>Quality score</span>
                 <strong>{qualityScore}</strong>
-                <small>OVERALL SIGNAL</small>
+                <small>Overall signal</small>
                 <div
-                  className="quality-progress"
+                  className="rv-bar"
                   role="progressbar"
                   aria-label="Overall review quality"
                   aria-valuenow={clampScore(qualityScore)}
                   aria-valuemin={0}
                   aria-valuemax={100}
                 >
-                  <div
-                    style={{
-                      width: `${clampScore(qualityScore)}%`,
-                    }}
-                  />
+                  <div style={{ width: `${clampScore(qualityScore)}%` }} />
                 </div>
               </div>
             </div>
-          </section>
 
-          {/* SUMMARY */}
-          <section className="reviews-summary reviews-animate reviews-animate-3">
-            <div>
-              <span>PLAYER SIGNAL</span>
-              <strong>{positivePercentage}%</strong>
-              <small>Positive sentiment</small>
-            </div>
-            <div>
-              <span>HIGH QUALITY</span>
-              <strong>{highQualityPercentage}%</strong>
-              <small>Actionable reviews</small>
-            </div>
-            <div>
-              <span>DETAILED FEEDBACK</span>
-              <strong>{detailedPercentage}%</strong>
-              <small>Specific issue context</small>
-            </div>
-            <div>
-              <span>COMMUNITY SIGNAL</span>
-              <strong>{reliablePercentage}%</strong>
-              <small>Reliable feedback</small>
+            <div className="rv-stats rv-stats-secondary">
+              {[
+                ["Player signal", positivePercentage, "Positive sentiment"],
+                ["High quality", highQualityPercentage, "Actionable reviews"],
+                ["Detailed feedback", detailedPercentage, "Specific issue context"],
+                ["Community signal", reliablePercentage, "Reliable feedback"],
+              ].map(([label, value, note]) => (
+                <div className="rv-stat" key={label}>
+                  <span>{label}</span>
+                  <strong>{value}%</strong>
+                  <small>{note}</small>
+                </div>
+              ))}
             </div>
           </section>
 
-          {/* TOP PLAYER SIGNALS */}
-          <section className="reviews-player-signals reviews-animate reviews-animate-4">
-            <div className="reviews-player-signals-header">
+          {/* PLAYER FEEDBACK FEED */}
+          <section className="rv-card rv-feed" aria-label="Player feedback">
+            <div className="rv-card-header">
               <div>
-                <span className="section-label">TOP PLAYER SIGNALS</span>
+                <span className="rv-label">PLAYER FEEDBACK</span>
                 <h2>What players are talking about</h2>
               </div>
-
-              {activeSignal && (
-                <button
-                  type="button"
-                  className="clear-signal-button"
-                  onClick={() => setActiveSignal(null)}
-                >
-                  CLEAR SIGNAL
-                </button>
-              )}
+              <span className="rv-count" aria-live="polite">
+                {formatNumber(filteredReviews.length)}{" "}
+                {filteredReviews.length === 1 ? "review" : "reviews"}
+                {hiddenBySettings > 0 &&
+                  ` · ${hiddenBySettings} hidden by Settings`}
+              </span>
             </div>
 
-            <div className="player-signals-grid">
+            {/* Topics, like YouTube's chip bar */}
+            <div className="rv-chips" role="group" aria-label="Filter by topic">
+              <button
+                type="button"
+                className={activeSignal === null ? "active" : ""}
+                aria-pressed={activeSignal === null}
+                onClick={() => setActiveSignal(null)}
+              >
+                All
+              </button>
               {playerSignals.map((signal) => (
                 <button
                   key={signal.name}
                   type="button"
-                  className={`player-signal ${
-                    activeSignal === signal.name ? "active" : ""
-                  }`}
+                  className={activeSignal === signal.name ? "active" : ""}
                   aria-pressed={activeSignal === signal.name}
                   onClick={() => handleSignalClick(signal.name)}
                 >
-                  <div className="player-signal-icon">{signal.icon}</div>
-
-                  <div className="player-signal-info">
-                    <span>{signal.name}</span>
-                    <strong>{formatNumber(signal.count)}</strong>
-                    <small>MENTIONS</small>
-                  </div>
-
-                  <div className="player-signal-arrow">→</div>
+                  {signal.name}
+                  <span>{formatNumber(signal.count)}</span>
                 </button>
               ))}
             </div>
 
-            {activeSignal && (
-              <div className="active-signal-message" aria-live="polite">
-                <span className="active-signal-dot" />
-                Showing reviews mentioning <strong>{activeSignal}</strong>
-                <span>{filteredReviews.length} matching reviews</span>
-              </div>
-            )}
-          </section>
-
-          {/* FILTERS */}
-          <section className="reviews-filters reviews-animate reviews-animate-5">
-            <div className="reviews-filter-status">
-              <span
-                className={
-                  filtersActive
-                    ? "filter-status-dot active"
-                    : "filter-status-dot"
-                }
-              />
-              <span>{filtersActive ? "FILTERS ACTIVE" : "ALL REVIEWS"}</span>
-
-              {filtersActive && (
-                <button
-                  type="button"
-                  className="reviews-reset-filters"
-                  onClick={resetFilters}
-                >
-                  Reset filters
-                </button>
-              )}
-            </div>
-
-            <div className="review-search">
-              <label htmlFor="reviews-search">SEARCH FEEDBACK</label>
+            <div className="rv-toolbar">
               <input
-                id="reviews-search"
-                type="text"
-                placeholder="Search reviews, issues, or signals..."
+                type="search"
+                className="rv-search"
+                placeholder="Search reviews..."
+                aria-label="Search reviews"
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
               />
-            </div>
 
-            <div className="review-filter">
-              <label htmlFor="reviews-sentiment">SENTIMENT</label>
               <select
-                id="reviews-sentiment"
+                aria-label="Sentiment"
                 value={sentimentFilter}
                 onChange={(event) => setSentimentFilter(event.target.value)}
               >
-                <option value="all">All Reviews</option>
-                <option value="positive">Positive</option>
-                <option value="negative">Negative</option>
+                <option value="all">All sentiment</option>
+                <option value="positive">Recommended</option>
+                <option value="negative">Not recommended</option>
               </select>
-            </div>
 
-            <div className="review-filter">
-              <label htmlFor="reviews-quality">QUALITY</label>
               <select
-                id="reviews-quality"
+                aria-label="Quality"
                 value={qualityFilter}
                 onChange={(event) => setQualityFilter(event.target.value)}
               >
-                <option value="all">All Quality</option>
-                <option value="high">High Quality</option>
+                <option value="all">All quality</option>
+                <option value="high">High quality</option>
                 <option value="moderate">Moderate</option>
-                <option value="low">Low Quality</option>
+                <option value="low">Low quality</option>
               </select>
-            </div>
-
-            <div className="review-filter">
-              <label htmlFor="reviews-sort">SORT BY</label>
-              <select
-                id="reviews-sort"
-                value={sortBy}
-                onChange={(event) => setSortBy(event.target.value)}
-              >
-                <option value="quality">Highest Quality</option>
-                <option value="helpful">Most Helpful</option>
-                <option value="playtime">Highest Playtime</option>
-                <option value="newest">Newest</option>
-                <option value="oldest">Oldest</option>
-              </select>
-            </div>
-          </section>
-
-          {/* ACTIVE FILTER CHIPS */}
-          {filtersActive && (
-            <section
-              className="reviews-active-filters"
-              aria-label="Active review filters"
-            >
-              <span className="reviews-active-filters-label">
-                ACTIVE FILTERS
-              </span>
-
-              {sentimentFilter !== "all" && (
-                <button
-                  type="button"
-                  className="reviews-filter-chip"
-                  onClick={() => setSentimentFilter("all")}
-                  aria-label={`Remove ${sentimentFilter} sentiment filter`}
-                >
-                  Sentiment: {sentimentFilter}
-                  <span aria-hidden="true">×</span>
-                </button>
-              )}
-
-              {qualityFilter !== "all" && (
-                <button
-                  type="button"
-                  className="reviews-filter-chip"
-                  onClick={() => setQualityFilter("all")}
-                  aria-label={`Remove ${qualityFilter} quality filter`}
-                >
-                  Quality: {qualityFilter}
-                  <span aria-hidden="true">×</span>
-                </button>
-              )}
-
-              {activeSignal && (
-                <button
-                  type="button"
-                  className="reviews-filter-chip"
-                  onClick={() => setActiveSignal(null)}
-                  aria-label={`Remove ${activeSignal} signal filter`}
-                >
-                  Signal: {activeSignal}
-                  <span aria-hidden="true">×</span>
-                </button>
-              )}
-
-              {searchQuery.trim() && (
-                <button
-                  type="button"
-                  className="reviews-filter-chip"
-                  onClick={() => setSearchQuery("")}
-                  aria-label="Clear review search"
-                >
-                  Search: "{searchQuery.trim()}"
-                  <span aria-hidden="true">×</span>
-                </button>
-              )}
-            </section>
-          )}
-
-          {/* RESULTS HEADER */}
-          <div className="reviews-results-header reviews-animate reviews-animate-6">
-            <div>
-              <span className="section-label">PLAYER FEEDBACK</span>
-              <h2>
-                {filteredReviews.length}{" "}
-                {filteredReviews.length === 1 ? "Review" : "Reviews"}
-              </h2>
-              <p className="reviews-result-count" aria-live="polite">
-                Showing {filteredReviews.length} of {reviewCards.length} loaded
-                reviews
-                {hiddenBySettings > 0 &&
-                  ` · ${hiddenBySettings} hidden by your Settings`}
-              </p>
-            </div>
-
-            <span>
-              {activeSignal
-                ? `Filtered by ${activeSignal}`
-                : `Sorted by ${getSortLabel()}`}
-            </span>
-          </div>
-
-          {/* REVIEW CARDS */}
-          {filteredReviews.length === 0 ? (
-            <div className="reviews-no-results reviews-animate reviews-animate-6">
-              <div className="no-results-indicator">
-                <span />
-              </div>
-
-              <span className="no-results-label">NO MATCHING REVIEWS</span>
-              <h2>No reviews match these filters</h2>
-              <p>
-                Try removing a filter or changing your search to discover more
-                player feedback.
-              </p>
-              <div className="no-results-line" />
 
               {filtersActive && (
-                <button type="button" onClick={resetFilters}>
-                  CLEAR ALL FILTERS
+                <button
+                  type="button"
+                  className="rv-reset"
+                  onClick={resetFilters}
+                >
+                  Reset
                 </button>
               )}
             </div>
-          ) : (
-            <div className="reviews-list">
-              {filteredReviews.map((review, index) => (
-                <article
-                  className={`review-card reviews-animate reviews-review-${Math.min(
-                    index + 5,
-                    10
-                  )} ${review.priority.toLowerCase().replace(/\s+/g, "-")}`}
-                  key={review.id}
-                >
-                  {/* CARD TOP */}
-                  <div className="review-card-top">
-                    <div className="review-card-identity">
-                      <span className="review-id">
-                        REVIEW #{String(review.id).padStart(4, "0")}
-                      </span>
 
-                      <div className="review-quality">
-                        <span className={`quality-dot ${review.quality}`} />
-                        <span>{review.quality.toUpperCase()} QUALITY</span>
-                      </div>
-                    </div>
+            {filteredReviews.length === 0 ? (
+              <div className="rv-empty-feed">
+                <strong>No reviews match these filters</strong>
+                <p>Try another topic or clear your search.</p>
+                {filtersActive && (
+                  <button type="button" onClick={resetFilters}>
+                    Clear filters
+                  </button>
+                )}
+              </div>
+            ) : (
+              <>
+                <div className="fd-head">
+                  <h3>
+                    {formatNumber(filteredReviews.length)}{" "}
+                    {filteredReviews.length === 1 ? "review" : "reviews"}
+                  </h3>
 
-                    <div className="review-card-status">
-                      <div
-                        className={`quality-ring ${review.quality}`}
-                        role="img"
-                        aria-label={`Review quality score: ${clampScore(
-                          review.qualityScore
-                        )} out of 100`}
-                        style={
-                          {
-                            "--quality-progress": `${
-                              clampScore(review.qualityScore) * 3.6
-                            }deg`,
-                          } as React.CSSProperties
-                        }
-                      >
-                        <div className="quality-ring-inner">
-                          <strong>{clampScore(review.qualityScore)}</strong>
-                          <span>/100</span>
-                        </div>
-                      </div>
-
-                      <div className="review-quality-details">
-                        <div className="review-quality-details-heading">
-                          <span>REVIEW QUALITY</span>
-                          <strong>
-                            {clampScore(review.qualityScore)}/100
-                          </strong>
-                        </div>
-
-                        <div
-                          className="review-quality-track"
-                          role="progressbar"
-                          aria-label="Review quality"
-                          aria-valuenow={clampScore(review.qualityScore)}
-                          aria-valuemin={0}
-                          aria-valuemax={100}
-                        >
-                          <div
-                            className={`review-quality-fill ${review.quality}`}
-                            style={{
-                              width: `${clampScore(review.qualityScore)}%`,
-                            }}
-                          />
-                        </div>
-                      </div>
-
-                      <span
-                        className={`review-sentiment ${review.sentiment}`}
-                        aria-label={`Review sentiment: ${review.sentiment}`}
-                      >
-                        {review.sentiment === "positive"
-                          ? "POSITIVE"
-                          : "NEGATIVE"}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* REVIEW TEXT */}
-                  <p className="review-text">{review.text}</p>
-
-                  {/* SIGNALS */}
-                  <div className="review-signal-section">
-                    <div className="review-section-heading">
-                      <span>SIGNALS DETECTED</span>
-                      <small>
-                        {review.signals.length}{" "}
-                        {review.signals.length === 1 ? "SIGNAL" : "SIGNALS"}
-                      </small>
-                    </div>
-
-                    <div className="review-tags">
-                      {review.signals.length > 0 ? (
-                        review.signals.map((signal) => (
-                          <button
-                            key={signal}
-                            type="button"
-                            className={`review-signal-tag ${
-                              activeSignal === signal ? "active" : ""
-                            }`}
-                            aria-pressed={activeSignal === signal}
-                            onClick={() => handleSignalClick(signal)}
-                            title={`Show reviews mentioning ${signal}`}
-                          >
-                            <span className="review-signal-tag-dot" />
-                            {signal}
-                            <span className="review-signal-tag-arrow">
-                              ↗
-                            </span>
-                          </button>
-                        ))
-                      ) : (
-                        <span className="review-no-signals">
-                          No specific player issues detected
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* WHY THIS REVIEW MATTERS */}
-                  <div className="review-why">
-                    <div className="review-section-heading">
-                      <span>WHY THIS REVIEW MATTERS</span>
-                    </div>
-
-                    <div className="review-reasons">
-                      {review.detailed && (
-                        <span>✓ Detailed feedback</span>
-                      )}
-
-                      {review.playtime >= 20 && (
-                        <span>✓ Experienced player</span>
-                      )}
-
-                      {review.helpfulVotes >= 10 && (
-                        <span>✓ Community agreement</span>
-                      )}
-
-                      {review.signals.length >= 3 && (
-                        <span>✓ Specific issues identified</span>
-                      )}
-
-                      {!review.detailed &&
-                        review.playtime < 20 &&
-                        review.helpfulVotes < 10 &&
-                        review.signals.length < 3 && (
-                          <span>• Limited actionable detail</span>
-                        )}
-                    </div>
-                  </div>
-
-                  {/* DEVELOPER SIGNAL */}
                   <div
-                    className={`developer-signal ${review.priority
-                      .toLowerCase()
-                      .replace(/\s+/g, "-")}`}
+                    className="fd-sort"
+                    onBlur={(event) => {
+                      if (!event.currentTarget.contains(event.relatedTarget as Node)) {
+                        setSortOpen(false);
+                      }
+                    }}
                   >
-                    <div className="developer-signal-header">
-                      <div className="developer-signal-heading">
-                        <span
-                          className="developer-signal-icon"
-                          aria-hidden="true"
-                        >
-                          {review.priority.toLowerCase().includes("high")
-                            ? "!"
-                            : review.priority.toLowerCase().includes("medium")
-                              ? "◈"
-                              : "✓"}
-                        </span>
+                    <button
+                      type="button"
+                      className="fd-sort-button"
+                      aria-haspopup="menu"
+                      aria-expanded={sortOpen}
+                      onClick={() => setSortOpen((current) => !current)}
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M21 6H3V5h18v1zm-6 5H3v1h12v-1zm-6 6H3v1h6v-1z" />
+                      </svg>
+                      {SORT_OPTIONS.find(([value]) => value === sortBy)?.[1] ??
+                        "Sort by"}
+                    </button>
 
-                        <div>
-                          <span className="developer-signal-label">
-                            DEVELOPER SIGNAL
+                    {sortOpen && (
+                      <div className="fd-sort-menu" role="menu">
+                        {SORT_OPTIONS.map(([value, label]) => (
+                          <button
+                            key={value}
+                            type="button"
+                            role="menuitemradio"
+                            aria-checked={sortBy === value}
+                            className={sortBy === value ? "active" : ""}
+                            onClick={() => {
+                              setSortBy(value);
+                              setSortOpen(false);
+                            }}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <ol className="fd-list">
+                  {shownReviews.map((review) => {
+                    const recommended = review.sentiment === "positive";
+                    const open = expanded.has(review.id);
+                    const { line, terms } = keyLine(review.text, review.signals);
+                    const hasMore = review.text.trim().length > line.length + 20;
+                    const priority =
+                      review.priority === "HIGH PRIORITY"
+                        ? "high"
+                        : review.priority === "MEDIUM PRIORITY"
+                          ? "medium"
+                          : null;
+
+                    return (
+                      <li
+                        className={`fd-entry ${recommended ? "up" : "down"}`}
+                        key={review.id}
+                      >
+                        <div className="fd-top">
+                          <span className={`fd-verdict ${recommended ? "up" : "down"}`}>
+                            <ThumbIcon up={recommended} />
+                            {recommended ? "Recommended" : "Not recommended"}
                           </span>
-                          <small>PLAYER FEEDBACK PRIORITY</small>
+                          <span className="fd-meta">
+                            <strong>{formatNumber(review.playtime)} hrs</strong> on record
+                            {" · "}
+                            {formatNumber(review.playtimeAtReview)} at review
+                          </span>
+                          <span
+                            className="fd-time"
+                            title={formatPostedDate(review.createdAt)}
+                          >
+                            {formatRelativeTime(review.createdAt) ||
+                              formatPostedDate(review.createdAt)}
+                          </span>
                         </div>
-                      </div>
 
-                      <span
-                        className={`developer-priority-badge ${review.priority
-                          .toLowerCase()
-                          .replace(/\s+/g, "-")}`}
-                      >
-                        {review.priority}
-                      </span>
-                    </div>
+                        {/* The sentence that talks about the detected topics */}
+                        <p className="fd-key">
+                          <Highlighted text={line} terms={terms} />
+                        </p>
 
-                    <p>{review.developerSignal}</p>
+                        {hasMore && open && (
+                          <div className="fd-full">
+                            <p>
+                              <Highlighted
+                                text={
+                                  review.text.length > FULL_PREVIEW &&
+                                  !fullyOpen.has(review.id)
+                                    ? `${review.text.slice(0, FULL_PREVIEW).trimEnd()}...`
+                                    : review.text
+                                }
+                                terms={terms}
+                              />
+                            </p>
 
-                    <div className="developer-signal-footer">
-                      <span>
-                        Based on this review's detected feedback
-                      </span>
-                      <span className="developer-signal-quality">
-                        {review.qualityScore}/100 QUALITY
-                      </span>
-                    </div>
-                  </div>
+                            {review.text.length > FULL_PREVIEW && (
+                              <button
+                                type="button"
+                                className="fd-more"
+                                onClick={() => toggleFullyOpen(review.id)}
+                              >
+                                {fullyOpen.has(review.id) ? "Show less" : "Read more"}
+                              </button>
+                            )}
+                          </div>
+                        )}
 
-                  {/* METADATA */}
-                  <div className="review-metadata">
-                    <div className="review-metadata-item playtime-metadata">
-                      <span
-                        className="review-metadata-icon"
-                        aria-hidden="true"
-                      >
-                        ◷
-                      </span>
+                        {hasMore && (
+                          <button
+                            type="button"
+                            className="fd-more"
+                            onClick={() => toggleExpanded(review.id)}
+                          >
+                            {open ? "Hide full review" : "Read full review"}
+                          </button>
+                        )}
 
-                      <div>
-                        <span className="review-metadata-label">
-                          TOTAL PLAYTIME
-                        </span>
-                        <strong>
-                          {formatNumber(review.playtime)} HRS
-                        </strong>
-                      </div>
-                    </div>
+                        <div className="fd-signals">
+                          <span className="fd-helpful">
+                            {review.helpfulVotes > 0
+                              ? `${formatNumber(review.helpfulVotes)} found this helpful`
+                              : "No helpful votes yet"}
+                          </span>
 
-                    <div className="review-metadata-item">
-                      <span
-                        className="review-metadata-icon"
-                        aria-hidden="true"
-                      >
-                        ◴
-                      </span>
+                          <span
+                            className="fd-quality"
+                            title={`Review quality ${clampScore(review.qualityScore)}/100`}
+                          >
+                            <span className="fd-meter">
+                              <span style={{ width: `${clampScore(review.qualityScore)}%` }} />
+                            </span>
+                            Quality {clampScore(review.qualityScore)}
+                          </span>
 
-                      <div>
-                        <span className="review-metadata-label">
-                          AT REVIEW
-                        </span>
-                        <strong>
-                          {formatNumber(review.playtimeAtReview)} HRS
-                        </strong>
-                      </div>
-                    </div>
+                          {review.signals.map((signal) => (
+                            <button
+                              key={signal}
+                              type="button"
+                              className={`fd-tag ${activeSignal === signal ? "active" : ""}`}
+                              aria-pressed={activeSignal === signal}
+                              onClick={() => handleSignalClick(signal)}
+                            >
+                              {signal}
+                            </button>
+                          ))}
 
-                    <div className="review-metadata-item helpful-metadata">
-                      <span
-                        className="review-metadata-icon"
-                        aria-hidden="true"
-                      >
-                        ↑
-                      </span>
-
-                      <div>
-                        <span className="review-metadata-label">
-                          HELPFUL VOTES
-                        </span>
-                        <strong>
-                          {formatNumber(review.helpfulVotes)}
-                        </strong>
-                      </div>
-                    </div>
-
-                    <div className="review-metadata-item">
-                      <span
-                        className="review-metadata-icon"
-                        aria-hidden="true"
-                      >
-                        ◆
-                      </span>
-
-                      <div>
-                        <span className="review-metadata-label">
-                          SIGNAL STRENGTH
-                        </span>
-                        <strong
-                          className={`metadata-quality ${review.quality}`}
-                        >
-                          {review.quality.toUpperCase()}
-                        </strong>
-                      </div>
-                    </div>
-
-                    {/* POSTED DATE */}
-                    <div className="review-metadata-item review-posted-date">
-                      <span
-                        className="review-metadata-icon"
-                        aria-hidden="true"
-                      >
-                        ◷
-                      </span>
-
-                      <div>
-                        <span className="review-metadata-label">
-                          POSTED
-                        </span>
-                        <strong>
-                          {formatPostedDate(review.createdAt)}
-                        </strong>
-
-                        {review.createdAt &&
-                          formatRelativeTime(review.createdAt) && (
-                            <small className="review-posted-relative">
-                              {formatRelativeTime(review.createdAt)}
-                            </small>
+                          {mode === "developer" && priority && (
+                            <span className={`fd-priority ${priority}`}>
+                              {priority === "high" ? "High priority" : "Medium priority"}
+                            </span>
                           )}
-                      </div>
-                    </div>
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
+                        </div>
 
-          {/* DATA SOURCE */}
-          <footer className="reviews-data-footer reviews-animate reviews-animate-7">
-            <div>
-              <span className="reviews-footer-indicator" />
-              <strong>STEAM PLAYER REVIEWS</strong>
-            </div>
+                        {mode === "developer" && priority && review.developerSignal && (
+                          <p className="fd-devnote">{review.developerSignal}</p>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ol>
+              </>
+            )}
 
-            <span>
-              Meaningful feedback prioritized by quality, sentiment,
-              specificity, and engagement.
-            </span>
-          </footer>
+            {shownCount < filteredReviews.length ? (
+              <div ref={feedEndRef} className="rv-feed-end">
+                <span className="rv-spinner" aria-hidden="true" />
+                Loading more reviews...
+              </div>
+            ) : (
+              filteredReviews.length > 0 && (
+                <div className="rv-feed-end">
+                  You've reached the end · Steam player reviews
+                </div>
+              )
+            )}
+          </section>
         </div>
       )}
     </main>

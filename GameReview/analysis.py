@@ -871,7 +871,8 @@ def build_review_cards(stored):
                 ),
                 "quality": review["quality"],
                 "qualityScore": review["quality_score"],
-                "text": shorten(review["text"], 900),
+                # Full text; the Reviews page collapses long ones behind "Read more"
+                "text": review["text"],
                 "tags": signals,
                 "playtime": round(review["playtime"], 1),
                 "playtimeAtReview": round(

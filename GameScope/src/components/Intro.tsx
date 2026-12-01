@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import "./Intro.css";
 import logo from "../img/gamescope-logo-light.png";
 import type { Page, Mode } from "../type";
@@ -20,7 +20,6 @@ const JACKPOT_POINTS = 1000;
 
 function Intro({
   darkMode,
-  setDarkMode,
   mode,
   setMode,
   onGetStarted,
@@ -50,6 +49,32 @@ function Intro({
   const [reel, setReel] = useState<string | null>(null);
   const [jackpot, setJackpot] = useState(false);
   const timers = useRef<number[]>([]);
+  const cabinetRef = useRef<HTMLElement>(null);
+  const [fitScale, setFitScale] = useState(1);
+
+  // Shrink the cabinet on short windows so the start screen never scrolls
+  useLayoutEffect(() => {
+    const cabinet = cabinetRef.current;
+    if (!cabinet) return;
+
+    const fit = () => {
+      const room =
+        window.innerHeight -
+        cabinet.offsetTop -
+        parseFloat(getComputedStyle(cabinet).marginBottom);
+      setFitScale(Math.min(1, room / cabinet.offsetHeight));
+    };
+
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(cabinet);
+    window.addEventListener("resize", fit);
+
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", fit);
+    };
+  }, []);
 
   useEffect(() => {
     const pending = timers.current;
@@ -109,9 +134,11 @@ function Intro({
       <main className="intro-main">
         {/* Arcade start screen */}
         <section
+          ref={cabinetRef}
           className={`arcade-cabinet ${isPlayer ? "arcade-p1" : "arcade-p2"} ${
             jackpot ? "arcade-jackpot" : ""
           }`}
+          style={fitScale < 1 ? { transform: `scale(${fitScale})` } : undefined}
           aria-label="GameScope start screen"
         >
           <div className="arcade-screen">
@@ -133,31 +160,6 @@ function Intro({
                   aria-label="Go to Login"
                 >
                   LOGIN
-                </button>
-
-                <button
-                  type="button"
-                  className="arcade-theme"
-                  onClick={() => setDarkMode((current) => !current)}
-                  aria-label="Toggle dark mode"
-                >
-                  {darkMode ? (
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <circle cx="12" cy="12" r="4" />
-                      <path d="M12 2v2" />
-                      <path d="M12 20v2" />
-                      <path d="m4.93 4.93 1.41 1.41" />
-                      <path d="m17.66 17.66 1.41 1.41" />
-                      <path d="M2 12h2" />
-                      <path d="M20 12h2" />
-                      <path d="m6.34 17.66-1.41 1.41" />
-                      <path d="m19.07 4.93-1.41-1.41" />
-                    </svg>
-                  ) : (
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-                    </svg>
-                  )}
                 </button>
               </div>
             </header>

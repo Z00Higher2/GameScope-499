@@ -1,0 +1,7 @@
+{
+  "tool_name": "mcp__Claude_Browser__javascript_tool",
+  "tool_input_preview": "{\"action\":\"javascript_exec\",\"tabId\":\"seed\",\"text\":\"location.reload(); 'ok'\"}",
+  "error": "Preview not found.",
+  "timestamp": "2026-11-30T19:19:44.694Z",
+  "retry_count": 1
+}

@@ -1237,6 +1237,59 @@ def get_steam_account(user_id):
             connection.close()
 
 
+def get_user_by_steam_id(steam_id):
+    """
+    Find the GameScope user linked to a verified Steam account,
+    for Steam sign-in.
+
+    Returns None if no GameScope account is linked to it.
+    """
+
+    if not re.fullmatch(r"[0-9]{17}", str(steam_id or "")):
+        return None
+
+    connection = None
+    cursor = None
+
+    try:
+        connection = importer.connect_database(use_database=True)
+        cursor = connection.cursor(dictionary=True)
+
+        cursor.execute(
+            """
+            SELECT u.user_id, u.username, u.email
+            FROM steam_accounts sa
+            JOIN users u ON u.user_id = sa.user_id
+            WHERE sa.steam_id = %s
+            LIMIT 1
+            """,
+            (str(steam_id),),
+        )
+
+        user = cursor.fetchone()
+
+        if not user:
+            return None
+
+        return {
+            "user_id": user["user_id"],
+            "username": user["username"],
+            "email": user["email"],
+            "roles": get_effective_roles(cursor, user["user_id"]),
+        }
+
+    except MySQLError:
+        logger.exception("Database error finding Steam sign-in account.")
+        raise
+
+    finally:
+        if cursor:
+            cursor.close()
+
+        if connection:
+            connection.close()
+
+
 def unlink_steam_account(user_id):
     """
     Unlink the Steam account belonging to a GameScope user.
