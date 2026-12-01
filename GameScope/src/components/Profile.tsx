@@ -69,6 +69,7 @@ interface ProfileProps {
   roles: AccountRole[];
   isAdmin: boolean;
   activityError: string;
+  onClearActivity: () => void;
 
   activityHistory: {
     appId: string;
@@ -160,6 +161,7 @@ function Profile({
   isAdmin = false,
   activityHistory,
   activityError,
+  onClearActivity,
 }: ProfileProps) {
   const isPlayer = mode === "player";
   const canRequestDeveloperAccess =
@@ -1929,17 +1931,37 @@ function Profile({
             </p>
           )}
           <div className="profile-activity-heading">
-            <div>
-              <h2>Recent Activity</h2>
-              <p>
-                Your recently analyzed games and their review statistics.
-              </p>
-            </div>
+                <div>
+                  <h2>Recent Activity</h2>
+                  <p>
+                    Your recently analyzed games and their review statistics.
+                  </p>
+                </div>
 
-            <span className="profile-activity-count">
-              {activityHistory.length} / 50
-            </span>
-          </div>
+                <div className="profile-activity-actions">
+                  <span className="profile-activity-count">
+                    {activityHistory.length} / 50
+                  </span>
+
+                  {activityHistory.length > 0 && (
+                    <button
+                      type="button"
+                      className="profile-remove-button"
+                      onClick={() => {
+                        const confirmed = window.confirm(
+                          "Are you sure you want to clear your entire Recent Activity history? This cannot be undone."
+                        );
+
+                        if (confirmed) {
+                          onClearActivity();
+                        }
+                      }}
+                    >
+                      Clear Activity
+                    </button>
+                  )}
+                </div>
+              </div>
 
           {activityHistory.length > 0 ? (
             <div className="profile-activity-list">

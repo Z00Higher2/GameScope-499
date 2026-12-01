@@ -355,6 +355,7 @@ function App() {
     useState<RecentActivity[]>([]);
 
   useEffect(() => {
+    
     if (!account?.email) {
       setActivityHistory([]);
       return;
@@ -364,6 +365,16 @@ function App() {
       getSavedActivityHistory(account.email)
     );
   }, [account?.email]);
+
+  const clearRecentActivity = () => {
+  if (!account?.email) return;
+
+  const storageKey =
+    `gamescope-analysis-history-${account.email.toLowerCase()}`;
+
+  localStorage.removeItem(storageKey);
+  setActivityHistory([]);
+};
 
   const recordAnalysis = (
   result: GameAnalysis,
@@ -1146,6 +1157,7 @@ function App() {
                 {...sharedProps}
                 activityHistory={activityHistory}
                 activityError= ""
+                onClearActivity={clearRecentActivity}
                 roles={account.roles}
                 
               />

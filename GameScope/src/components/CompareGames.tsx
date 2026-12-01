@@ -1,6 +1,23 @@
+
 import { useEffect, useRef, useState } from "react";
 import Navbar from "./Navbar";
 import "./CompareGames.css";
+
+import {
+  searchGames,
+  getGameDetails,
+  analyzeGame,
+  getIssues,
+  getReviewCards,
+} from "../api";
+
+import type {
+  GameSearchResult,
+  GameAnalysis,
+  GameDetails,
+  IssuesReport,
+  ReviewCard,
+} from "../api";
 
 import type { Page, Mode } from "../type";
 
@@ -25,21 +42,6 @@ interface Game {
   image?: string;
 }
 
-interface Review {
-  review?: string;
-  review_text?: string;
-  text?: string;
-  recommendation?: boolean | string | number;
-  recommended?: boolean | string | number;
-  voted_up?: boolean;
-  helpful_votes?: number;
-  helpful?: number;
-  playtime_hours?: number;
-  quality_score?: number;
-  quality?: number;
-  [key: string]: unknown;
-}
-
 interface GameData {
   appId: string;
   name: string;
@@ -51,93 +53,23 @@ interface GameData {
   positiveRate?: number;
   averageQuality?: number;
   helpfulVotes?: number;
-  reviews: Review[];
   issues: string[];
   strengths: string[];
+  warnings: string[];
 }
 
-const API_BASE = (
-  import.meta.env.VITE_API_URL ?? "/api"
-).replace(/\/$/, "");
-
-function getArray(value: unknown): unknown[] {
-  if (Array.isArray(value)) return value;
-
-  if (value && typeof value === "object") {
-    const obj = value as Record<string, unknown>;
-
-    for (const key of [
-      "results",
-      "games",
-      "reviews",
-      "items",
-      "data",
-      "issues",
-    ]) {
-      if (Array.isArray(obj[key])) return obj[key] as unknown[];
-    }
-  }
-
-  return [];
+function normalizeGame(game: GameSearchResult): Game {
+  return {
+    appId: String(game.appId),
+    name: game.name,
+    image: game.image ?? undefined,
+  };
 }
 
-function getObject(value: unknown): Record<string, unknown> {
-  if (value && typeof value === "object" && !Array.isArray(value)) {
-    return value as Record<string, unknown>;
-  }
-
-  return {};
-}
-
-function asNumber(...values: unknown[]): number | undefined {
-  for (const value of values) {
-    if (typeof value === "number" && Number.isFinite(value)) {
-      return value;
-    }
-
-    if (typeof value === "string" && value.trim() !== "") {
-      const parsed = Number(value);
-      if (Number.isFinite(parsed)) return parsed;
-    }
-  }
-
-  return undefined;
-}
-
-function getRecommended(review: Review): boolean | undefined {
-  const value =
-    review.recommended ??
-    review.recommendation ??
-    review.voted_up;
-
-  if (typeof value === "boolean") return value;
-  if (typeof value === "number") return value === 1;
-
-  if (typeof value === "string") {
-    const normalized = value.toLowerCase();
-
-    if (["true", "1", "positive", "recommended", "yes"].includes(normalized)) {
-      return true;
-    }
-
-    if (["false", "0", "negative", "not recommended", "no"].includes(normalized)) {
-      return false;
-    }
-  }
-
-  return undefined;
-}
-
-function getReviewText(review: Review): string {
-  const value =
-    review.review_text ??
-    review.review ??
-    review.text;
-
-  return typeof value === "string" ? value.trim() : "";
-}
-
-function getSteamImage(appId: string, preferred?: string): string[] {
+function getSteamImage(
+  appId: string,
+  preferred?: string
+): string[] {
   return [
     preferred,
     `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${appId}/header.jpg`,
@@ -169,7 +101,9 @@ function GameArtwork({
         <img
           src={sources[sourceIndex]}
           alt={`${name} cover`}
-          onError={() => setSourceIndex((current) => current + 1)}
+          onError={() =>
+            setSourceIndex((current) => current + 1)
+          }
         />
       ) : (
         <div className="compare-artwork-fallback">
@@ -182,245 +116,112 @@ function GameArtwork({
   );
 }
 
-function normalizeGame(value: unknown): Game | null {
-  const item = getObject(value);
+async function loadGameData(game: Game): Promise<GameData> {
+  const [
+    detailsResult,
+    analysisResult,
+    issuesResult,
+    reviewsResult,
+  ] = await Promise.allSettled([
+    getGameDetails(game.appId),
+    analyzeGame(game.appId),
+    getIssues(game.appId, 1),
+    getReviewCards(game.appId),
+  ]);
 
-  const appId = String(
-    item.appId ?? item.app_id ?? item.id ?? ""
-  );
-
-  const name = String(
-    item.name ?? item.title ?? ""
-  ).trim();
-
-  if (!appId || !name) return null;
-
-  const image =
-    typeof item.image === "string"
-      ? item.image
-      : typeof item.headerImage === "string"
-        ? item.headerImage
-        : typeof item.header_image === "string"
-          ? item.header_image
-          : typeof item.tiny_image === "string"
-            ? item.tiny_image
-            : undefined;
-
-  return { appId, name, image };
-}
-
-async function fetchJson(url: string): Promise<unknown> {
-  const response = await fetch(url);
-
-  if (!response.ok) {
-    throw new Error(`Request failed (${response.status})`);
+  // A valid analysis is required for a meaningful comparison.
+  if (analysisResult.status === "rejected") {
+    throw new Error(
+      `Unable to analyze ${game.name}: ${
+        analysisResult.reason instanceof Error
+          ? analysisResult.reason.message
+          : "Analysis request failed."
+      }`
+    );
   }
 
-  return response.json();
-}
+  const analysis: GameAnalysis = analysisResult.value;
 
-function getNamedIssues(value: unknown): string[] {
-  const items = getArray(value);
-
-  return items
-    .map((item) => {
-      if (typeof item === "string") return item;
-
-      const obj = getObject(item);
-      const name =
-        obj.name ??
-        obj.issue ??
-        obj.topic ??
-        obj.label ??
-        obj.title;
-
-      return typeof name === "string" ? name : "";
-    })
-    .filter(Boolean)
-    .slice(0, 5);
-}
-
-async function loadGameData(game: Game): Promise<GameData> {
-  const [detailsResult, analysisResult, issuesResult, reviewsResult] =
-    await Promise.allSettled([
-      fetchJson(`${API_BASE}/games/${encodeURIComponent(game.appId)}/details`),
-      fetchJson(`${API_BASE}/games/${encodeURIComponent(game.appId)}/analysis`),
-      fetchJson(`${API_BASE}/games/${encodeURIComponent(game.appId)}/issues`),
-      fetchJson(
-        `${API_BASE}/games/${encodeURIComponent(game.appId)}/reviews?limit=500`
-      ),
-    ]);
-
-  const details =
+  const details: GameDetails | null =
     detailsResult.status === "fulfilled"
-      ? getObject(detailsResult.value)
-      : {};
+      ? detailsResult.value
+      : null;
 
-  const analysis =
-    analysisResult.status === "fulfilled"
-      ? getObject(analysisResult.value)
-      : {};
-
-  const issuesResponse =
+  const issues: IssuesReport | null =
     issuesResult.status === "fulfilled"
       ? issuesResult.value
-      : [];
+      : null;
 
-  const reviewsResponse =
+  const reviews: ReviewCard[] =
     reviewsResult.status === "fulfilled"
       ? reviewsResult.value
       : [];
 
-  const reviewItems = getArray(reviewsResponse).map(
-    (item) => getObject(item) as Review
-  );
+  const warnings: string[] = [];
 
-  const positiveFromReviews = reviewItems.filter(
-    (review) => getRecommended(review) === true
-  ).length;
+  if (!details) {
+    warnings.push("Game details could not be loaded.");
+  }
 
-  const negativeFromReviews = reviewItems.filter(
-    (review) => getRecommended(review) === false
-  ).length;
+  if (!issues) {
+    warnings.push("The issue report could not be loaded.");
+  }
 
-  const knownSentimentCount =
-    positiveFromReviews + negativeFromReviews;
+  if (reviewsResult.status === "rejected") {
+    warnings.push("Review-card data could not be loaded.");
+  }
 
-  const analysisReviews = asNumber(
-    analysis.totalReviews,
-    analysis.total_reviews,
-    analysis.reviewCount,
-    analysis.review_count,
-    analysis.total
-  );
-
-  const positiveReviews = asNumber(
-    analysis.positiveReviews,
-    analysis.positive_reviews,
-    analysis.positiveCount,
-    analysis.positive_count
-  );
-
-  const negativeReviews = asNumber(
-    analysis.negativeReviews,
-    analysis.negative_reviews,
-    analysis.negativeCount,
-    analysis.negative_count
-  );
-
-  const totalReviews =
-    analysisReviews ??
-    (knownSentimentCount > 0
-      ? knownSentimentCount
-      : reviewItems.length);
-
-  const positiveCount =
-    positiveReviews ?? positiveFromReviews;
-
-  const negativeCount =
-    negativeReviews ?? negativeFromReviews;
-
-  const rateValue = asNumber(
-    analysis.positiveRate,
-    analysis.positive_rate,
-    analysis.recommendationRate,
-    analysis.recommendation_rate,
-    analysis.positivePercentage,
-    analysis.positive_percentage
-  );
-
-  const positiveRate =
-    rateValue !== undefined
-      ? rateValue <= 1
-        ? rateValue * 100
-        : rateValue
-      : knownSentimentCount > 0
-        ? (positiveFromReviews / knownSentimentCount) * 100
-        : undefined;
-
-  const qualityScores = reviewItems
-    .map((review) =>
-      asNumber(review.quality_score, review.quality)
-    )
-    .filter((score): score is number => score !== undefined);
-
-  const qualityFromReviews =
-    qualityScores.length > 0
-      ? qualityScores.reduce((sum, score) => sum + score, 0) /
-        qualityScores.length
-      : undefined;
-
-  const qualityValue = asNumber(
-    analysis.averageQuality,
-    analysis.average_quality,
-    analysis.reviewQuality,
-    analysis.review_quality,
-    analysis.qualityScore,
-    analysis.quality_score
-  );
-
-  const averageQuality =
-    qualityValue !== undefined
-      ? qualityValue
-      : qualityFromReviews;
-
-  const helpfulVotes = reviewItems.reduce(
-    (sum, review) =>
-      sum +
-      (asNumber(review.helpful_votes, review.helpful) ?? 0),
+  const helpfulVotes = reviews.reduce(
+    (total, review) => total + review.helpfulVotes,
     0
   );
 
-  const issueObject = getObject(issuesResponse);
-  const issueList =
-    Array.isArray(issuesResponse)
-      ? getNamedIssues(issuesResponse)
-      : getNamedIssues(
-          issueObject.issues ??
-          issueObject.topIssues ??
-          issueObject.top_issues ??
-          issueObject.topics ??
-          issueObject.data
-        );
+  const issueNames =
+    issues?.issues.map((issue) => issue.name) ??
+    analysis.topIssues.map((issue) => issue.name);
 
-  const strengths = getNamedIssues(
-    analysis.strengths ?? analysis.topStrengths ?? analysis.top_strengths
-  );
+  const strengths =
+    analysis.prosAndCons.pros.map((item) => item.topic);
 
   return {
     appId: game.appId,
-    name: String(details.name ?? game.name),
+    name: details?.name ?? analysis.game.name ?? game.name,
     image:
-      typeof details.headerImage === "string"
-        ? details.headerImage
-        : typeof details.header_image === "string"
-          ? details.header_image
-          : game.image,
+      details?.headerImage ??
+      game.image,
     description:
-      typeof details.shortDescription === "string"
-        ? details.shortDescription
-        : typeof details.short_description === "string"
-          ? details.short_description
-          : undefined,
-    totalReviews,
-    positiveReviews: positiveCount,
-    negativeReviews: negativeCount,
-    positiveRate,
-    averageQuality,
-    helpfulVotes,
-    reviews: reviewItems,
-    issues: issueList,
-    strengths,
+      details?.shortDescription ?? undefined,
+
+    totalReviews: analysis.summary.totalReviews,
+    positiveReviews: analysis.summary.positiveReviews,
+    negativeReviews: analysis.summary.negativeReviews,
+    positiveRate: analysis.summary.positivePercentage,
+    averageQuality: analysis.summary.reviewQuality,
+
+    helpfulVotes:
+      reviewsResult.status === "fulfilled"
+        ? helpfulVotes
+        : undefined,
+
+    issues: issueNames.slice(0, 5),
+    strengths: strengths.slice(0, 5),
+    warnings,
   };
 }
 
 function formatNumber(value?: number): string {
-  if (value === undefined || !Number.isFinite(value)) return "—";
+  if (value === undefined || !Number.isFinite(value)) {
+    return "—";
+  }
+
   return Math.round(value).toLocaleString();
 }
 
 function formatPercent(value?: number): string {
-  if (value === undefined || !Number.isFinite(value)) return "—";
+  if (value === undefined || !Number.isFinite(value)) {
+    return "—";
+  }
+
   return `${Math.round(value)}%`;
 }
 
@@ -460,17 +261,28 @@ function CompareGames({
   const [searchResults, setSearchResults] = useState<Game[]>([]);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState("");
-  const [searchTarget, setSearchTarget] = useState<"left" | "right">("left");
+
+  const [searchTarget, setSearchTarget] =
+    useState<"left" | "right">("left");
+
   const [leftGame, setLeftGame] = useState<Game | null>(null);
   const [rightGame, setRightGame] = useState<Game | null>(null);
+
   const [leftData, setLeftData] = useState<GameData | null>(null);
   const [rightData, setRightData] = useState<GameData | null>(null);
-  const [loadingComparison, setLoadingComparison] = useState(false);
+
+  const [loadingComparison, setLoadingComparison] =
+    useState(false);
+
   const [comparisonError, setComparisonError] = useState("");
   const [showResults, setShowResults] = useState(false);
 
   const searchRef = useRef<HTMLDivElement>(null);
   const resultsRef = useRef<HTMLElement>(null);
+
+  // -------------------------------------------------
+  // GAME SEARCH
+  // -------------------------------------------------
 
   useEffect(() => {
     if (search.trim().length < 2) {
@@ -480,45 +292,59 @@ function CompareGames({
       return;
     }
 
-    let cancelled = false;
+    const controller = new AbortController();
 
     const timeout = window.setTimeout(async () => {
       setSearching(true);
       setSearchError("");
 
       try {
-        const result = await fetchJson(
-          `${API_BASE}/search?q=${encodeURIComponent(search.trim())}`
+        const result = await searchGames(
+          search.trim(),
+          controller.signal
         );
 
-        if (!cancelled) {
-          const games = getArray(result)
-            .map(normalizeGame)
-            .filter((game): game is Game => game !== null);
+        if (!controller.signal.aborted) {
+          const games = result
+            .map(normalizeGame);
 
           setSearchResults(games.slice(0, 8));
 
           if (games.length === 0) {
-            setSearchError("No games found. Try another title.");
+            setSearchError(
+              "No games found. Try another title."
+            );
           }
         }
-      } catch {
-        if (!cancelled) {
+      } catch (error) {
+        if (
+          !controller.signal.aborted &&
+          !(error instanceof DOMException &&
+            error.name === "AbortError")
+        ) {
           setSearchResults([]);
           setSearchError(
-            "Couldn't search games. Check your API connection and try again."
+            error instanceof Error
+              ? error.message
+              : "Couldn't search games. Check your API connection."
           );
         }
       } finally {
-        if (!cancelled) setSearching(false);
+        if (!controller.signal.aborted) {
+          setSearching(false);
+        }
       }
     }, 350);
 
     return () => {
-      cancelled = true;
       window.clearTimeout(timeout);
+      controller.abort();
     };
   }, [search]);
+
+  // -------------------------------------------------
+  // CLOSE SEARCH WHEN CLICKING OUTSIDE
+  // -------------------------------------------------
 
   useEffect(() => {
     function handleOutsideClick(event: MouseEvent) {
@@ -530,14 +356,23 @@ function CompareGames({
       }
     }
 
-    document.addEventListener("mousedown", handleOutsideClick);
+    document.addEventListener(
+      "mousedown",
+      handleOutsideClick
+    );
 
     return () => {
-      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener(
+        "mousedown",
+        handleOutsideClick
+      );
     };
   }, []);
 
-  // Automatically scroll to comparison results when they appear.
+  // -------------------------------------------------
+  // SCROLL TO RESULTS
+  // -------------------------------------------------
+
   useEffect(() => {
     if (showResults && resultsRef.current) {
       resultsRef.current.scrollIntoView({
@@ -546,6 +381,10 @@ function CompareGames({
       });
     }
   }, [showResults]);
+
+  // -------------------------------------------------
+  // SELECT GAME
+  // -------------------------------------------------
 
   const selectGame = (game: Game) => {
     if (searchTarget === "left") {
@@ -563,11 +402,17 @@ function CompareGames({
     setComparisonError("");
   };
 
+  // -------------------------------------------------
+  // COMPARE GAMES
+  // -------------------------------------------------
+
   const handleCompare = async () => {
     if (!leftGame || !rightGame) return;
 
     if (leftGame.appId === rightGame.appId) {
-      setComparisonError("Choose two different games to compare.");
+      setComparisonError(
+        "Choose two different games to compare."
+      );
       return;
     }
 
@@ -584,14 +429,25 @@ function CompareGames({
       setLeftData(first);
       setRightData(second);
       setShowResults(true);
-    } catch {
+    } catch (error) {
+      console.error(
+        "Game comparison failed:",
+        error
+      );
+
       setComparisonError(
-        "We couldn't load the comparison. Please try again."
+        error instanceof Error
+          ? error.message
+          : "We couldn't load the comparison. Please try again."
       );
     } finally {
       setLoadingComparison(false);
     }
   };
+
+  // -------------------------------------------------
+  // CLEAR GAME SELECTION
+  // -------------------------------------------------
 
   const clearSelection = (side: "left" | "right") => {
     if (side === "left") {
@@ -621,6 +477,10 @@ function CompareGames({
     isAdmin,
   };
 
+  // -------------------------------------------------
+  // RENDER
+  // -------------------------------------------------
+
   return (
     <div className={`compare-page ${darkMode ? "compare-dark" : ""}`}>
       <Navbar {...sharedNavbarProps} />
@@ -647,22 +507,26 @@ function CompareGames({
         <section className="compare-builder">
           <div className="compare-builder-heading">
             <div>
-              <span className="compare-section-kicker">BUILD YOUR MATCHUP</span>
+              <span className="compare-section-kicker">
+                BUILD YOUR MATCHUP
+              </span>
               <h2>Choose your games</h2>
             </div>
 
-            <span className="compare-step-label">01 / SELECT</span>
+            <span className="compare-step-label">
+              01 / SELECT
+            </span>
           </div>
 
           <div className="compare-game-slots">
-            {(
-              [
-                { side: "left" as const, game: leftGame, label: "GAME A" },
-                { side: "right" as const, game: rightGame, label: "GAME B" },
-              ]
-            ).map(({ side, game, label }) => (
+            {[
+              { side: "left" as const, game: leftGame, label: "GAME A" },
+              { side: "right" as const, game: rightGame, label: "GAME B" },
+            ].map(({ side, game, label }) => (
               <div className="compare-game-slot" key={side}>
-                <div className="compare-slot-label">{label}</div>
+                <div className="compare-slot-label">
+                  {label}
+                </div>
 
                 {game ? (
                   <div className="compare-selected-game">
@@ -675,6 +539,7 @@ function CompareGames({
                     <div className="compare-selected-info">
                       <strong>{game.name}</strong>
                       <span>Steam App ID: {game.appId}</span>
+
                       <button
                         type="button"
                         className="compare-text-button"
@@ -683,11 +548,14 @@ function CompareGames({
                           setSearch("");
                           setSearchError("");
                           setSearchResults([]);
-                          searchRef.current?.querySelector("input")?.focus();
+                          searchRef.current
+                            ?.querySelector("input")
+                            ?.focus();
                         }}
                       >
                         Change game
                       </button>
+
                       <button
                         type="button"
                         className="compare-remove-button"
@@ -707,7 +575,9 @@ function CompareGames({
                       setSearch("");
                       setSearchResults([]);
                       setSearchError("");
-                      searchRef.current?.querySelector("input")?.focus();
+                      searchRef.current
+                        ?.querySelector("input")
+                        ?.focus();
                     }}
                   >
                     <span className="compare-plus">+</span>
@@ -721,7 +591,9 @@ function CompareGames({
 
           <div className="compare-search-area" ref={searchRef}>
             <label htmlFor="compare-game-search">
-              {searchTarget === "left" ? "Find Game A" : "Find Game B"}
+              {searchTarget === "left"
+                ? "Find Game A"
+                : "Find Game B"}
             </label>
 
             <div className="compare-search-box">
@@ -734,8 +606,9 @@ function CompareGames({
                 id="compare-game-search"
                 type="search"
                 value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                onFocus={() => setSearchTarget((target) => target)}
+                onChange={(event) =>
+                  setSearch(event.target.value)
+                }
                 placeholder="Search by game title..."
                 autoComplete="off"
               />
@@ -745,11 +618,12 @@ function CompareGames({
               )}
             </div>
 
-            {search.length > 0 && search.trim().length < 2 && (
-              <p className="compare-search-hint">
-                Enter at least two characters.
-              </p>
-            )}
+            {search.length > 0 &&
+              search.trim().length < 2 && (
+                <p className="compare-search-hint">
+                  Enter at least two characters.
+                </p>
+              )}
 
             {searchResults.length > 0 && (
               <div className="compare-search-results">
@@ -765,11 +639,15 @@ function CompareGames({
                       image={game.image}
                       name={game.name}
                     />
+
                     <span className="compare-result-name">
                       <strong>{game.name}</strong>
                       <small>App ID: {game.appId}</small>
                     </span>
-                    <span className="compare-result-add">Add</span>
+
+                    <span className="compare-result-add">
+                      Add
+                    </span>
                   </button>
                 ))}
               </div>
@@ -783,6 +661,7 @@ function CompareGames({
 
             <div className="compare-search-targets">
               <span>Adding to:</span>
+
               <button
                 type="button"
                 className={searchTarget === "left" ? "selected" : ""}
@@ -790,6 +669,7 @@ function CompareGames({
               >
                 Game A
               </button>
+
               <button
                 type="button"
                 className={searchTarget === "right" ? "selected" : ""}
@@ -809,7 +689,11 @@ function CompareGames({
           <button
             type="button"
             className="compare-submit-button"
-            disabled={!leftGame || !rightGame || loadingComparison}
+            disabled={
+              !leftGame ||
+              !rightGame ||
+              loadingComparison
+            }
             onClick={handleCompare}
           >
             {loadingComparison ? (
@@ -831,7 +715,10 @@ function CompareGames({
         </section>
 
         {showResults && leftData && rightData && (
-          <section className="compare-results" ref={resultsRef}>
+          <section
+            className="compare-results"
+            ref={resultsRef}
+          >
             <div className="compare-results-heading">
               <div>
                 <span className="compare-section-kicker">
@@ -839,12 +726,18 @@ function CompareGames({
                 </span>
                 <h2>The side-by-side</h2>
               </div>
-              <span className="compare-step-label">02 / RESULTS</span>
+
+              <span className="compare-step-label">
+                02 / RESULTS
+              </span>
             </div>
 
             <div className="compare-result-cards">
               {[leftData, rightData].map((game, index) => (
-                <article className="compare-result-card" key={game.appId}>
+                <article
+                  className="compare-result-card"
+                  key={game.appId}
+                >
                   <GameArtwork
                     appId={game.appId}
                     image={game.image}
@@ -855,23 +748,44 @@ function CompareGames({
                     <span className="compare-card-letter">
                       GAME {index === 0 ? "A" : "B"}
                     </span>
+
                     <h3>{game.name}</h3>
+
                     {game.description && (
                       <p className="compare-description">
                         {game.description}
                       </p>
                     )}
 
+                    {game.warnings.length > 0 && (
+                      <p
+                        className="compare-description compare-data-warning"
+                        role="status"
+                      >
+                        Some comparison data is unavailable:{" "}
+                        {game.warnings.join(" ")}
+                      </p>
+                    )}
+
                     <div className="compare-primary-stat">
-                      <span>Positive recommendation rate</span>
-                      <strong>{formatPercent(game.positiveRate)}</strong>
+                      <span>
+                        Positive recommendation rate
+                      </span>
+
+                      <strong>
+                        {formatPercent(game.positiveRate)}
+                      </strong>
+
                       {game.positiveRate !== undefined && (
                         <div className="compare-progress">
                           <span
                             style={{
                               width: `${Math.max(
                                 0,
-                                Math.min(100, game.positiveRate)
+                                Math.min(
+                                  100,
+                                  game.positiveRate
+                                )
                               )}%`,
                             }}
                           />
@@ -882,14 +796,18 @@ function CompareGames({
                     <div className="compare-mini-stats">
                       <div>
                         <span>Total reviews</span>
-                        <strong>{formatNumber(game.totalReviews)}</strong>
+                        <strong>
+                          {formatNumber(game.totalReviews)}
+                        </strong>
                       </div>
+
                       <div>
                         <span>Positive</span>
                         <strong className="compare-positive">
                           {formatNumber(game.positiveReviews)}
                         </strong>
                       </div>
+
                       <div>
                         <span>Negative</span>
                         <strong className="compare-negative">
@@ -909,29 +827,33 @@ function CompareGames({
 
                     <div className="compare-detail-stat">
                       <span>Helpful votes in loaded reviews</span>
-                      <strong>{formatNumber(game.helpfulVotes)}</strong>
+                      <strong>
+                        {formatNumber(game.helpfulVotes)}
+                      </strong>
                     </div>
 
                     <div className="compare-detail-list">
                       <h4>Common complaints</h4>
+
                       {game.issues.length > 0 ? (
                         <ul>
-                          {game.issues.slice(0, 5).map((issue) => (
+                          {game.issues.map((issue) => (
                             <li key={issue}>{issue}</li>
                           ))}
                         </ul>
                       ) : (
                         <p>
-                          No issue summary was returned by the API.
+                          No issue summary was returned.
                         </p>
                       )}
                     </div>
 
                     <div className="compare-detail-list">
                       <h4>Reported strengths</h4>
+
                       {game.strengths.length > 0 ? (
                         <ul>
-                          {game.strengths.slice(0, 5).map((strength) => (
+                          {game.strengths.map((strength) => (
                             <li key={strength}>{strength}</li>
                           ))}
                         </ul>
@@ -948,26 +870,31 @@ function CompareGames({
 
             <div className="compare-metrics-panel">
               <h3>Quick comparison</h3>
+
               <CompareMetric
                 label="Positive recommendation rate"
                 left={formatPercent(leftData.positiveRate)}
                 right={formatPercent(rightData.positiveRate)}
               />
+
               <CompareMetric
                 label="Total reviews"
                 left={formatNumber(leftData.totalReviews)}
                 right={formatNumber(rightData.totalReviews)}
               />
+
               <CompareMetric
                 label="Positive reviews"
                 left={formatNumber(leftData.positiveReviews)}
                 right={formatNumber(rightData.positiveReviews)}
               />
+
               <CompareMetric
                 label="Negative reviews"
                 left={formatNumber(leftData.negativeReviews)}
                 right={formatNumber(rightData.negativeReviews)}
               />
+
               <CompareMetric
                 label="Helpful votes in loaded reviews"
                 left={formatNumber(leftData.helpfulVotes)}
@@ -976,10 +903,11 @@ function CompareGames({
             </div>
 
             <p className="compare-disclaimer">
-              A dash means the API did not provide enough data to calculate
-              that metric. Review totals may reflect the records available
-              to GameScope, not every review published on Steam. Review
-              quality is shown only when a quality score is returned.
+              A dash means the API did not provide enough data to
+              calculate that metric. Review totals reflect GameScope's
+              analysis. Helpful votes are calculated from the loaded
+              review cards. Review quality uses GameScope's analysis
+              score.
             </p>
           </section>
         )}
