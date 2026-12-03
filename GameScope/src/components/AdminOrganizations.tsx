@@ -8,8 +8,10 @@ import type { Page, Mode } from "../type";
 
 import {
   getAdminOrganizations,
+  getAdminOrganizationMembers,
   getAdminOrganizationRequests,
   getAdminOrganizationGameSubmissions,
+  appointInitialOrganizationAdmin,
   reviewAdminOrganizationMembership,
   reviewAdminOrganizationGame,
 } from "../api";
@@ -87,6 +89,15 @@ function AdminOrganizations({
 
   const [processingRequest, setProcessingRequest] =
     useState<string | null>(null);
+  const [appointmentOrganizationId, setAppointmentOrganizationId] =
+    useState<number | null>(null);
+  const [appointmentFeedbackOrganizationId, setAppointmentFeedbackOrganizationId] =
+    useState<number | null>(null);
+  const [appointmentUserId, setAppointmentUserId] = useState("");
+  const [appointmentLoading, setAppointmentLoading] = useState(false);
+  const [appointmentProcessing, setAppointmentProcessing] = useState(false);
+  const [appointmentError, setAppointmentError] = useState("");
+  const [appointmentSuccess, setAppointmentSuccess] = useState("");
 
   const loadAdminData = async () => {
     setLoading(true);
@@ -122,6 +133,85 @@ function AdminOrganizations({
   useEffect(() => {
     void loadAdminData();
   }, []);
+
+  const openAppointmentForm = async (organization: AdminOrganization) => {
+    if (appointmentLoading || appointmentProcessing) return;
+
+    setAppointmentLoading(true);
+    setAppointmentError("");
+    setAppointmentSuccess("");
+    setAppointmentFeedbackOrganizationId(organization.organization_id);
+    setAppointmentOrganizationId(null);
+    setAppointmentUserId("");
+
+    try {
+      const { members } = await getAdminOrganizationMembers(
+        organization.organization_id
+      );
+      const hasActiveAdmin = members.some(
+        (member) =>
+          member.membership_role === "admin" &&
+          member.affiliation_status === "verified"
+      );
+      if (hasActiveAdmin) {
+        setAppointmentError(
+          `${organization.organization_name} already has an active organization admin. Appointment is available only when no active admins remain.`
+        );
+        return;
+      }
+
+      setAppointmentOrganizationId(organization.organization_id);
+    } catch (err) {
+      setAppointmentError(
+        err instanceof Error
+          ? err.message
+          : "Unable to check this organization's admin status."
+      );
+    } finally {
+      setAppointmentLoading(false);
+    }
+  };
+
+  const handleInitialAdminAppointment = async (
+    organization: AdminOrganization
+  ) => {
+    const userId = Number(appointmentUserId);
+    if (
+      !Number.isSafeInteger(userId) ||
+      userId <= 0 ||
+      userId > 4_294_967_295
+    ) {
+      setAppointmentError(
+        "Enter an account user ID from 1 to 4,294,967,295."
+      );
+      return;
+    }
+    if (appointmentProcessing) return;
+
+    setAppointmentProcessing(true);
+    setAppointmentError("");
+    setAppointmentSuccess("");
+    setAppointmentFeedbackOrganizationId(organization.organization_id);
+    try {
+      await appointInitialOrganizationAdmin(
+        organization.organization_id,
+        userId
+      );
+      setAppointmentSuccess(
+        `User #${userId} was appointed as the initial admin for ${organization.organization_name}.`
+      );
+      setAppointmentOrganizationId(null);
+      setAppointmentUserId("");
+    } catch (err) {
+      setAppointmentError(
+        err instanceof Error
+          ? err.message
+          : "Unable to appoint this organization admin."
+      );
+    } finally {
+      setAppointmentProcessing(false);
+    }
+  };
 
   // =========================================================
   // MEMBERSHIP APPROVALS
@@ -630,6 +720,90 @@ function AdminOrganizations({
                         organization.created_at
                       )}
                     </span>
+                  </div>
+
+                  <div className="admin-initial-admin-controls">
+                    {appointmentOrganizationId ===
+                    organization.organization_id ? (
+                      <div className="admin-initial-admin-form">
+                        <label
+                          htmlFor={`initial-admin-user-${organization.organization_id}`}
+                        >
+                          Target account user ID
+                        </label>
+                        <input
+                          id={`initial-admin-user-${organization.organization_id}`}
+                          type="number"
+                          min="1"
+                          max="4294967295"
+                          step="1"
+                          value={appointmentUserId}
+                          onChange={(event) =>
+                            setAppointmentUserId(event.target.value)
+                          }
+                          placeholder="For example, 42"
+                        />
+                        <p>
+                          This staff-only action grants verified
+                          organization-admin access to the selected account.
+                        </p>
+                        <div className="admin-initial-admin-actions">
+                          <button
+                            type="button"
+                            disabled={appointmentProcessing}
+                            onClick={() =>
+                              void handleInitialAdminAppointment(
+                                organization
+                              )
+                            }
+                          >
+                            {appointmentProcessing
+                              ? "Appointing..."
+                              : "Appoint admin"}
+                          </button>
+                          <button
+                            type="button"
+                            className="admin-initial-admin-cancel"
+                            disabled={appointmentProcessing}
+                            onClick={() => {
+                              setAppointmentOrganizationId(null);
+                              setAppointmentError("");
+                            }}
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        className="admin-initial-admin-open"
+                        disabled={
+                          appointmentLoading || appointmentProcessing
+                        }
+                        onClick={() =>
+                          void openAppointmentForm(organization)
+                        }
+                      >
+                        {appointmentLoading
+                          ? "Checking..."
+                          : "Appoint first admin"}
+                      </button>
+                    )}
+                    {appointmentError &&
+                      appointmentFeedbackOrganizationId ===
+                        organization.organization_id && (
+                      <p className="admin-initial-admin-error" role="alert">
+                        {appointmentError}
+                      </p>
+                    )}
+                    {appointmentSuccess &&
+                      appointmentFeedbackOrganizationId ===
+                        organization.organization_id && (
+                      <p className="admin-initial-admin-success" role="status">
+                        {appointmentSuccess}
+                      </p>
+                    )}
                   </div>
                 </article>
               ))}

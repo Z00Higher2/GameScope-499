@@ -637,7 +637,7 @@
 
 
 /* =========================================
-   MOBILE NAVBAR — CLEAN COLLAPSE / EXPAND
+   MOBILE NAVBAR â€” CLEAN COLLAPSE / EXPAND
 ========================================= */
 
 .mobile-menu-trigger,
@@ -1032,7 +1032,7 @@
 }
 
 /* =========================================
-   ACCOUNT DROPDOWN — DARK MODE
+   ACCOUNT DROPDOWN â€” DARK MODE
 ========================================= */
 
 .dark-navbar .account-dropdown {
@@ -1059,7 +1059,7 @@
 }
 
 /* =========================================
-   ACCOUNT DROPDOWN — MOBILE
+   ACCOUNT DROPDOWN â€” MOBILE
 ========================================= */
 
 @media (max-width: 768px) {
@@ -1565,7 +1565,7 @@
 }
 
 /* =========================================
-   ADMIN NAVIGATION — MOBILE
+   ADMIN NAVIGATION â€” MOBILE
 ========================================= */
 
 @media (max-width: 768px) {
@@ -1677,4 +1677,12 @@
 
 .navbar-admin .nav-item {
   margin-top: 0;
+}
+
+.navbar-admin-check-error {
+  max-width: 180px;
+  margin: 4px 10px;
+  color: #e77c8a;
+  font-size: 10px;
+  line-height: 1.5;
 }

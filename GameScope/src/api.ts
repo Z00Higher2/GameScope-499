@@ -195,7 +195,7 @@ export interface AdminOrganizationMember {
   email: string;
   organization_email: string | null;
   membership_role: "admin" | "member";
-  affiliation_status: "pending" | "verified" | "rejected";
+  affiliation_status: "pending" | "verified" | "rejected" | "removed";
   requested_at: string;
   reviewed_at: string | null;
   reviewed_by_user_id: number | null;
@@ -1183,9 +1183,9 @@ export function addOrganizationGame(
 export interface OrganizationMembership {
   organization_id: number;
   organization_name: string;
-  organization_email: string;
+  organization_email: string | null;
   membership_role: "admin" | "member";
-  affiliation_status: "pending" | "verified" | "rejected";
+  affiliation_status: "pending" | "verified" | "rejected" | "removed";
   requested_at: string | null;
   reviewed_at: string | null;
 }
@@ -1242,6 +1242,123 @@ export interface OrganizationGamesResponse {
 export function getOrganizationMembership() {
   return request<OrganizationMembershipResponse>(
     "/api/organizations/membership"
+  );
+}
+
+export interface OrganizationAdminRequest {
+  organization_id: number;
+  organization_name: string;
+  user_id: number;
+  username: string;
+  account_email: string;
+  organization_email: string | null;
+  requested_at: string;
+}
+
+export interface OrganizationAdminRequestsResponse {
+  organization_id: number;
+  requests: OrganizationAdminRequest[];
+  count: number;
+}
+
+export interface OrganizationAdminMember {
+  organization_id: number;
+  user_id: number;
+  username: string;
+  email: string;
+  organization_email: string | null;
+  membership_role: "admin" | "member";
+  requested_at: string;
+  reviewed_at: string | null;
+  reviewed_by_user_id: number | null;
+}
+
+export interface OrganizationAdminMembersResponse {
+  organization_id: number;
+  members: OrganizationAdminMember[];
+  count: number;
+}
+
+export interface OrganizationAdminActionResponse {
+  message: string;
+  organization_id: number;
+  user_id: number;
+}
+
+export interface OrganizationMemberPromotionResponse
+  extends OrganizationAdminActionResponse {
+  admin_limit: number;
+  promotions_remaining: number;
+}
+
+export function getOrganizationAdminRequests(
+  organizationId: number
+): Promise<OrganizationAdminRequestsResponse> {
+  return request<OrganizationAdminRequestsResponse>(
+    `/api/organizations/${organizationId}/membership-requests`
+  );
+}
+
+export function getOrganizationAdminMembers(
+  organizationId: number
+): Promise<OrganizationAdminMembersResponse> {
+  return request<OrganizationAdminMembersResponse>(
+    `/api/organizations/${organizationId}/members`
+  );
+}
+
+export function reviewOrganizationAdminRequest(
+  organizationId: number,
+  userId: number,
+  decision: OrganizationMembershipDecision
+): Promise<OrganizationAdminActionResponse> {
+  return request<OrganizationAdminActionResponse>(
+    `/api/organizations/${organizationId}/membership-requests/${userId}`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ decision }),
+    }
+  );
+}
+
+export function removeOrganizationAdminMember(
+  organizationId: number,
+  userId: number
+): Promise<OrganizationAdminActionResponse> {
+  return request<OrganizationAdminActionResponse>(
+    `/api/organizations/${organizationId}/members/${userId}`,
+    { method: "DELETE" }
+  );
+}
+
+export function promoteOrganizationAdmin(
+  organizationId: number,
+  userId: number
+): Promise<OrganizationMemberPromotionResponse> {
+  return request<OrganizationMemberPromotionResponse>(
+    `/api/organizations/${organizationId}/members/${userId}/admin`,
+    { method: "POST" }
+  );
+}
+
+export function demoteOrganizationAdmin(
+  organizationId: number,
+  userId: number
+): Promise<OrganizationAdminActionResponse> {
+  return request<OrganizationAdminActionResponse>(
+    `/api/organizations/${organizationId}/admins/${userId}`,
+    { method: "DELETE" }
+  );
+}
+
+export function appointInitialOrganizationAdmin(
+  organizationId: number,
+  userId: number
+): Promise<OrganizationAdminActionResponse> {
+  return request<OrganizationAdminActionResponse>(
+    `/api/admin/organizations/${organizationId}/admins/${userId}`,
+    { method: "POST" }
   );
 }
 

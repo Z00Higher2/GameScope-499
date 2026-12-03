@@ -1,6 +1,6 @@
 
 /* =========================================================
-   GAMESCOPE — ADMIN ORGANIZATIONS
+   GAMESCOPE â€” ADMIN ORGANIZATIONS
    Refined terminal-inspired management dashboard.
 ========================================================= */
 
@@ -431,6 +431,101 @@
   line-height: 1.7;
 }
 
+.admin-initial-admin-controls {
+  display: grid;
+  gap: 9px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--t-border);
+}
+
+.admin-initial-admin-open,
+.admin-initial-admin-actions button {
+  width: fit-content;
+  min-height: 38px;
+  padding: 9px 13px;
+  border: 1px solid var(--t-border);
+  border-radius: 5px;
+  background: var(--t-faint);
+  color: var(--t-accent);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.admin-initial-admin-open:hover:not(:disabled),
+.admin-initial-admin-actions button:hover:not(:disabled) {
+  background: var(--t-glow);
+}
+
+.admin-initial-admin-open:focus-visible,
+.admin-initial-admin-actions button:focus-visible,
+.admin-initial-admin-form input:focus-visible {
+  outline: 2px solid var(--t-accent);
+  outline-offset: 3px;
+}
+
+.admin-initial-admin-open:disabled,
+.admin-initial-admin-actions button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.admin-initial-admin-form {
+  display: grid;
+  gap: 9px;
+  max-width: 380px;
+}
+
+.admin-initial-admin-form label {
+  color: var(--t-dim);
+  font-size: 10px;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+}
+
+.admin-initial-admin-form input {
+  min-height: 39px;
+  padding: 8px 10px;
+  border: 1px solid var(--t-border);
+  border-radius: 5px;
+  background: var(--t-bg);
+  color: var(--t-accent);
+  font: inherit;
+  font-size: 12px;
+}
+
+.admin-initial-admin-form p,
+.admin-initial-admin-error,
+.admin-initial-admin-success {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.admin-initial-admin-form p {
+  color: var(--t-dim);
+}
+
+.admin-initial-admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.admin-initial-admin-actions .admin-initial-admin-cancel {
+  background: transparent;
+  color: var(--t-dim);
+}
+
+.admin-initial-admin-error {
+  color: #e77c8a;
+}
+
+.admin-initial-admin-success {
+  color: #5dcaa5;
+}
+
 /* =========================================================
    PENDING MEMBERSHIP REQUESTS
 ========================================================= */
@@ -766,7 +861,7 @@
   }
 }
 
-/* Popup exit — use when the component stays mounted
+/* Popup exit â€” use when the component stays mounted
    long enough for the animation to finish. */
 
 @keyframes admin-org-popup-exit {

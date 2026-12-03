@@ -19,6 +19,10 @@ interface NavbarProps {
   accountEmail?: string;
   onLogout?: () => void;
   isAdmin?: boolean;
+  isOrganizationAdmin?: boolean;
+  organizationAdminAccessError?: string;
+  onSteamConnect?: () => void;
+  onSteamDisconnect?: () => void;
 }
 
 function Navbar({
@@ -33,6 +37,8 @@ function Navbar({
   accountEmail = "",
   onLogout,
   isAdmin = false,
+  isOrganizationAdmin = false,
+  organizationAdminAccessError = "",
 }: NavbarProps) {
   const [mobileExpanded, setMobileExpanded] = React.useState(false);
   const [accountDropdownOpen, setAccountDropdownOpen] =
@@ -376,6 +382,38 @@ function Navbar({
               <span className="nav-text">Organizations</span>
             </button>
           </div>
+        )}
+
+        {isOrganizationAdmin && isLoggedIn && (
+          <div className="navbar-admin">
+            <span className="navbar-admin-label">ORG ADMIN</span>
+            <button
+              type="button"
+              className={`nav-item ${
+                currentPage === "organization-admin" ? "active" : ""
+              }`}
+              onClick={() => navigateTo("organization-admin")}
+              aria-label="Go to Organization Admin"
+            >
+              <span className="nav-icon">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M3 21h18" />
+                  <path d="M5 21V7l7-4 7 4v14" />
+                  <path d="M9 10h6" />
+                  <path d="M9 14h6" />
+                  <path d="M10 21v-4h4v4" />
+                </svg>
+              </span>
+              <span className="nav-text">Organization Admin</span>
+            </button>
+          </div>
+        )}
+
+        {isLoggedIn && organizationAdminAccessError && (
+          <p className="navbar-admin-check-error" role="alert">
+            Organization admin access could not be checked. Reload the page
+            to try again.
+          </p>
         )}
 
         

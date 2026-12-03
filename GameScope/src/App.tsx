@@ -16,11 +16,13 @@ import ForgotPassword from "./components/ForgotPassword";
 import ResetPassword from "./components/ResetPassword";
 import Profile from "./components/Profile";
 import AdminOrganizations from "./components/AdminOrganizations";
+import OrganizationAdmin from "./components/OrganizationAdmin";
 
 import {
   analyzeGame,
   getAnalysis,
   getCurrentUser,
+  getOrganizationMembership,
   STEAM_LOGIN_MODE_KEY,
   getSteamAccount,
   logout,
@@ -257,6 +259,58 @@ function App() {
   const isAdmin =
     account?.roles.includes("admin") ?? false;
 
+  const [hasOrganizationAdminAccess, setHasOrganizationAdminAccess] =
+    useState(false);
+  const [organizationAdminAccessError, setOrganizationAdminAccessError] =
+    useState("");
+  const [organizationMembershipsLoading, setOrganizationMembershipsLoading] =
+    useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    if (!account) {
+      setHasOrganizationAdminAccess(false);
+      setOrganizationAdminAccessError("");
+      setOrganizationMembershipsLoading(false);
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    setOrganizationMembershipsLoading(true);
+    setOrganizationAdminAccessError("");
+    getOrganizationMembership()
+      .then(({ memberships }) => {
+        if (cancelled) return;
+        setHasOrganizationAdminAccess(
+          memberships.some(
+            (membership) =>
+              membership.membership_role === "admin" &&
+              membership.affiliation_status === "verified"
+          )
+        );
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        setHasOrganizationAdminAccess(false);
+        setOrganizationAdminAccessError(
+          error instanceof Error
+            ? error.message
+            : "Unable to check organization administrator access."
+        );
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setOrganizationMembershipsLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [account?.userId]);
+
   // Guests can browse either side; logged-in accounts
   // can only access features allowed by their roles.
   const canUsePlayer = !isLoggedIn || isPlayer;
@@ -492,6 +546,23 @@ function App() {
       setCurrentPage(isLoggedIn ? "player" : "login");
     }
   }, [authLoading, currentPage, isAdmin, isLoggedIn]);
+
+  useEffect(() => {
+    if (
+      !authLoading &&
+      !organizationMembershipsLoading &&
+      currentPage === "organization-admin" &&
+      (!isLoggedIn || !hasOrganizationAdminAccess)
+    ) {
+      setCurrentPage(isLoggedIn ? "player" : "login");
+    }
+  }, [
+    authLoading,
+    currentPage,
+    hasOrganizationAdminAccess,
+    isLoggedIn,
+    organizationMembershipsLoading,
+  ]);
 
   // ------------------------------------------
   // DEVELOPER ANALYSIS STATE
@@ -906,6 +977,9 @@ function App() {
     onSteamConnect: handleSteamConnect,
     onSteamDisconnect: handleSteamDisconnect,
     isAdmin,
+    isOrganizationAdmin: hasOrganizationAdminAccess,
+    organizationAdminAccessError,
+   
   };
 
   const accentValues =
@@ -957,7 +1031,8 @@ function App() {
       currentPage !== "forgot-password" &&
       currentPage !== "reset-password" &&
       currentPage !== "profile" &&
-      currentPage !== "admin-organizations" ? (
+      currentPage !== "admin-organizations" &&
+      currentPage !== "organization-admin" ? (
         <Intro
           darkMode={darkMode}
           setDarkMode={setDarkMode}
@@ -980,6 +1055,16 @@ function App() {
                 onAnalyzeGame={handlePlayerAnalysis}
                 libraryGameToAnalyze={libraryGameToAnalyze}
                 onLibraryGameConsumed={handleLibraryGameConsumed}
+              />
+            )}
+
+          {currentPage === "organization-admin" &&
+            isLoggedIn &&
+            hasOrganizationAdminAccess && (
+              <OrganizationAdmin
+                {...sharedProps}
+                currentUserId={account?.userId ?? 0}
+                accentColor={accentColor}
               />
             )}
 
@@ -1155,11 +1240,12 @@ function App() {
             account && (
               <Profile
                 {...sharedProps}
+                onSteamConnect={handleSteamConnect}
+                onSteamDisconnect={handleSteamDisconnect}
                 activityHistory={activityHistory}
-                activityError= ""
+                activityError=""
                 onClearActivity={clearRecentActivity}
                 roles={account.roles}
-                
               />
             )}
 

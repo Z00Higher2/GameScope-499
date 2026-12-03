@@ -14,7 +14,8 @@ export type Page =
   | "forgot-password"
   | "reset-password"
   | "compare"
-  | "admin-organizations";
+  | "admin-organizations"
+  | "organization-admin";
 
 export type Mode = "player" | "developer" | "admin";
 
