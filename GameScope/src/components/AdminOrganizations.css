@@ -194,6 +194,10 @@
   animation-delay: 0.08s;
 }
 
+.admin-organizations-section + .admin-organizations-section {
+  margin-top: 48px;
+}
+
 .admin-organizations-section-heading {
   display: flex;
   align-items: center;

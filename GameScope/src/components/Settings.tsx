@@ -16,6 +16,7 @@ import type {
   Sentiment,
 } from "../preferences";
 import {
+  deleteAccount,
   getSteamAccount,
   startSteamLink,
   unlinkSteamAccount,
@@ -126,6 +127,14 @@ function Settings({
   const [steamError, setSteamError] = useState("");
   const [steamDisconnecting, setSteamDisconnecting] = useState(false);
   const [steamMessage, setSteamMessage] = useState("");
+
+  const [deleteAccountDialogOpen, setDeleteAccountDialogOpen] =
+    useState(false);
+  const [deleteAccountPassword, setDeleteAccountPassword] = useState("");
+  const [deleteAccountConfirmation, setDeleteAccountConfirmation] =
+    useState("");
+  const [deleteAccountError, setDeleteAccountError] = useState("");
+  const [deletingAccount, setDeletingAccount] = useState(false);
 
   const isPlayer = mode === "player";
   const categories = CATEGORIES.filter(
@@ -254,6 +263,54 @@ function Settings({
       );
     } finally {
       setSteamDisconnecting(false);
+    }
+  };
+
+  const openDeleteAccountDialog = () => {
+    setDeleteAccountPassword("");
+    setDeleteAccountConfirmation("");
+    setDeleteAccountError("");
+    setDeleteAccountDialogOpen(true);
+  };
+
+  const closeDeleteAccountDialog = () => {
+    if (deletingAccount) return;
+    setDeleteAccountDialogOpen(false);
+  };
+
+  const handleDeleteAccount = async (
+    event: React.FormEvent<HTMLFormElement>
+  ) => {
+    event.preventDefault();
+    if (
+      !isLoggedIn ||
+      deletingAccount ||
+      !deleteAccountPassword ||
+      deleteAccountConfirmation !== "DELETE"
+    ) {
+      return;
+    }
+
+    setDeletingAccount(true);
+    setDeleteAccountError("");
+
+    try {
+      await deleteAccount(deleteAccountPassword);
+      setDeleteAccountDialogOpen(false);
+
+      if (onLogout) {
+        onLogout();
+      } else {
+        window.location.reload();
+      }
+    } catch (error) {
+      setDeleteAccountError(
+        error instanceof Error
+          ? error.message
+          : "Unable to delete your account. Please try again."
+      );
+    } finally {
+      setDeletingAccount(false);
     }
   };
 
@@ -655,6 +712,22 @@ function Settings({
               help="Theme, review preferences, and saved games may be stored in this browser."
               value="Local"
             />
+            {isLoggedIn ? (
+              <ActionRow
+                label="Delete account"
+                help="Permanently delete your GameScope account and its server-side data. Your password and an explicit confirmation are required."
+                action="Delete"
+                onClick={openDeleteAccountDialog}
+                disabled={deletingAccount}
+                danger
+              />
+            ) : (
+              <InfoRow
+                label="Delete account"
+                help="Sign in to delete a GameScope account."
+                value="Sign in first"
+              />
+            )}
             <ActionRow
               label="Clear recent game history"
               help="Remove the recent-game history key if your app uses it. This does not remove your saved favorites."
@@ -818,6 +891,94 @@ function Settings({
           </div>
         </footer>
       </main>
+
+      {deleteAccountDialogOpen && (
+        <div
+          className="account-delete-backdrop"
+          onKeyDown={(event) => {
+            if (event.key === "Escape") closeDeleteAccountDialog();
+          }}
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              closeDeleteAccountDialog();
+            }
+          }}
+        >
+          <section
+            className="account-delete-dialog"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="account-delete-title"
+            aria-describedby="account-delete-description"
+          >
+            <p className="account-delete-eyebrow">DANGER ZONE</p>
+            <h2 id="account-delete-title">Delete your account?</h2>
+            <p id="account-delete-description">
+              This permanently deletes your GameScope account and cannot be
+              undone. Enter your password and type DELETE to confirm.
+            </p>
+
+            <form onSubmit={handleDeleteAccount}>
+              <label htmlFor="account-delete-password">
+                Current password
+              </label>
+              <input
+                id="account-delete-password"
+                type="password"
+                autoComplete="current-password"
+                autoFocus
+                required
+                value={deleteAccountPassword}
+                onChange={(event) =>
+                  setDeleteAccountPassword(event.target.value)
+                }
+              />
+
+              <label htmlFor="account-delete-confirmation">
+                Type DELETE to confirm
+              </label>
+              <input
+                id="account-delete-confirmation"
+                type="text"
+                autoComplete="off"
+                required
+                value={deleteAccountConfirmation}
+                onChange={(event) =>
+                  setDeleteAccountConfirmation(event.target.value)
+                }
+              />
+
+              {deleteAccountError && (
+                <p className="account-delete-error" role="alert">
+                  {deleteAccountError}
+                </p>
+              )}
+
+              <div className="account-delete-actions">
+                <button
+                  type="button"
+                  className="account-delete-cancel"
+                  onClick={closeDeleteAccountDialog}
+                  disabled={deletingAccount}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="account-delete-confirm"
+                  disabled={
+                    deletingAccount ||
+                    !deleteAccountPassword ||
+                    deleteAccountConfirmation !== "DELETE"
+                  }
+                >
+                  {deletingAccount ? "Deleting..." : "Delete account"}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
     </div>
   );
 }
@@ -1053,6 +1214,7 @@ function ActionRow({
   onClick,
   href,
   disabled = false,
+  danger = false,
 }: {
   label: string;
   help: string;
@@ -1061,6 +1223,7 @@ function ActionRow({
   onClick?: () => void;
   href?: string;
   disabled?: boolean;
+  danger?: boolean;
 }) {
   return (
     <Row label={label} help={help}>
@@ -1076,7 +1239,9 @@ function ActionRow({
       ) : (
         <button
           type="button"
-          className="term-control term-action"
+          className={`term-control term-action ${
+            danger ? "term-action-danger" : ""
+          }`}
           onClick={onClick}
           disabled={disabled}
           aria-label={actionLabel}

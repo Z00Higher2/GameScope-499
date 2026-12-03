@@ -11,6 +11,8 @@ import {
   getAdminOrganizationMembers,
   getAdminOrganizationRequests,
   getAdminOrganizationGameSubmissions,
+  getAdminOrganizationCreationRequests,
+  reviewAdminOrganizationCreationRequest,
   appointInitialOrganizationAdmin,
   reviewAdminOrganizationMembership,
   reviewAdminOrganizationGame,
@@ -20,6 +22,7 @@ import type {
   AdminOrganization,
   AdminOrganizationRequest,
   AdminOrganizationGameSubmission,
+  AdminOrganizationCreationRequest,
 } from "../api";
 
 interface AdminOrganizationsProps {
@@ -78,6 +81,10 @@ function AdminOrganizations({
     AdminOrganizationRequest[]
   >([]);
 
+  const [creationRequests, setCreationRequests] = useState<
+    AdminOrganizationCreationRequest[]
+  >([]);
+
   const [gameSubmissions, setGameSubmissions] = useState<
     AdminOrganizationGameSubmission[]
   >([]);
@@ -85,24 +92,35 @@ function AdminOrganizations({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [requestError, setRequestError] = useState("");
+  const [creationRequestError, setCreationRequestError] = useState("");
   const [gameRequestError, setGameRequestError] = useState("");
 
   const [processingRequest, setProcessingRequest] =
     useState<string | null>(null);
+
   const [appointmentOrganizationId, setAppointmentOrganizationId] =
     useState<number | null>(null);
-  const [appointmentFeedbackOrganizationId, setAppointmentFeedbackOrganizationId] =
-    useState<number | null>(null);
+
+  const [
+    appointmentFeedbackOrganizationId,
+    setAppointmentFeedbackOrganizationId,
+  ] = useState<number | null>(null);
+
   const [appointmentUserId, setAppointmentUserId] = useState("");
   const [appointmentLoading, setAppointmentLoading] = useState(false);
   const [appointmentProcessing, setAppointmentProcessing] = useState(false);
   const [appointmentError, setAppointmentError] = useState("");
   const [appointmentSuccess, setAppointmentSuccess] = useState("");
 
+  // =========================================================
+  // LOAD ADMIN DATA
+  // =========================================================
+
   const loadAdminData = async () => {
     setLoading(true);
     setError("");
     setRequestError("");
+    setCreationRequestError("");
     setGameRequestError("");
 
     try {
@@ -110,15 +128,18 @@ function AdminOrganizations({
         organizationResponse,
         requestResponse,
         gameSubmissionResponse,
+        creationRequestResponse,
       ] = await Promise.all([
         getAdminOrganizations(),
         getAdminOrganizationRequests(),
         getAdminOrganizationGameSubmissions(),
+        getAdminOrganizationCreationRequests(),
       ]);
 
       setOrganizations(organizationResponse.organizations);
       setRequests(requestResponse.requests);
       setGameSubmissions(gameSubmissionResponse.submissions);
+      setCreationRequests(creationRequestResponse.requests);
     } catch (err) {
       setError(
         err instanceof Error
@@ -134,13 +155,63 @@ function AdminOrganizations({
     void loadAdminData();
   }, []);
 
-  const openAppointmentForm = async (organization: AdminOrganization) => {
+  // =========================================================
+  // ORGANIZATION CREATION APPROVALS
+  // =========================================================
+
+  const handleOrganizationCreationReview = async (
+    request: AdminOrganizationCreationRequest,
+    decision: "approved" | "rejected"
+  ) => {
+    const requestKey = `creation-${request.request_id}`;
+
+    if (processingRequest) return;
+
+    setProcessingRequest(requestKey);
+    setCreationRequestError("");
+
+    try {
+      await reviewAdminOrganizationCreationRequest(
+        request.request_id,
+        decision
+      );
+
+      setCreationRequests((previous) =>
+        previous.filter(
+          (item) => item.request_id !== request.request_id
+        )
+      );
+
+      if (decision === "approved") {
+        const response = await getAdminOrganizations();
+        setOrganizations(response.organizations);
+      }
+    } catch (err) {
+      setCreationRequestError(
+        err instanceof Error
+          ? err.message
+          : "Unable to review this organization request."
+      );
+    } finally {
+      setProcessingRequest(null);
+    }
+  };
+
+  // =========================================================
+  // INITIAL ORGANIZATION ADMIN APPOINTMENT
+  // =========================================================
+
+  const openAppointmentForm = async (
+    organization: AdminOrganization
+  ) => {
     if (appointmentLoading || appointmentProcessing) return;
 
     setAppointmentLoading(true);
     setAppointmentError("");
     setAppointmentSuccess("");
-    setAppointmentFeedbackOrganizationId(organization.organization_id);
+    setAppointmentFeedbackOrganizationId(
+      organization.organization_id
+    );
     setAppointmentOrganizationId(null);
     setAppointmentUserId("");
 
@@ -148,11 +219,13 @@ function AdminOrganizations({
       const { members } = await getAdminOrganizationMembers(
         organization.organization_id
       );
+
       const hasActiveAdmin = members.some(
         (member) =>
           member.membership_role === "admin" &&
           member.affiliation_status === "verified"
       );
+
       if (hasActiveAdmin) {
         setAppointmentError(
           `${organization.organization_name} already has an active organization admin. Appointment is available only when no active admins remain.`
@@ -176,6 +249,7 @@ function AdminOrganizations({
     organization: AdminOrganization
   ) => {
     const userId = Number(appointmentUserId);
+
     if (
       !Number.isSafeInteger(userId) ||
       userId <= 0 ||
@@ -186,20 +260,26 @@ function AdminOrganizations({
       );
       return;
     }
+
     if (appointmentProcessing) return;
 
     setAppointmentProcessing(true);
     setAppointmentError("");
     setAppointmentSuccess("");
-    setAppointmentFeedbackOrganizationId(organization.organization_id);
+    setAppointmentFeedbackOrganizationId(
+      organization.organization_id
+    );
+
     try {
       await appointInitialOrganizationAdmin(
         organization.organization_id,
         userId
       );
+
       setAppointmentSuccess(
         `User #${userId} was appointed as the initial admin for ${organization.organization_name}.`
       );
+
       setAppointmentOrganizationId(null);
       setAppointmentUserId("");
     } catch (err) {
@@ -343,6 +423,128 @@ function AdminOrganizations({
         </header>
 
         {/* =====================================================
+            PENDING ORGANIZATION CREATION REQUESTS
+        ====================================================== */}
+
+        <section
+          className="admin-organizations-section"
+          aria-labelledby="admin-creation-requests-title"
+        >
+          <div className="admin-organizations-section-heading">
+            <div>
+              <h2 id="admin-creation-requests-title">
+                Organization Creation Requests
+              </h2>
+
+              <p>
+                Review requests from players who want to register
+                a new organization on GameScope.
+              </p>
+            </div>
+
+            <span className="admin-organizations-count">
+              {creationRequests.length} pending
+            </span>
+          </div>
+
+          {creationRequestError && (
+            <div className="admin-organizations-error" role="alert">
+              {creationRequestError}
+            </div>
+          )}
+
+          {loading ? (
+            <div className="admin-organizations-state">
+              Loading organization creation requests...
+            </div>
+          ) : error ? (
+            <div className="admin-organizations-error" role="alert">
+              {error}
+            </div>
+          ) : creationRequests.length === 0 ? (
+            <div className="admin-organizations-state">
+              <strong>No pending organization creation requests</strong>
+              <p>
+                New organization registration requests will appear here.
+              </p>
+            </div>
+          ) : (
+            <div className="admin-membership-requests">
+              {creationRequests.map((request) => {
+                const requestKey = `creation-${request.request_id}`;
+
+                const isProcessing =
+                  processingRequest === requestKey;
+
+                return (
+                  <article
+                    className="admin-membership-request"
+                    key={requestKey}
+                  >
+                    <div className="admin-membership-request-info">
+                      <h3>{request.organization_name}</h3>
+
+                      <p>
+                        Requested by:{" "}
+                        <strong>{request.username}</strong>
+                      </p>
+
+                      <p>
+                        Account email: {request.account_email}
+                      </p>
+
+                      <p>
+                        Organization email:{" "}
+                        {request.organization_email}
+                      </p>
+
+                      <p>
+                        Request ID: #{request.request_id}
+                      </p>
+
+                      <span>
+                        Submitted:{" "}
+                        {formatOrganizationDate(request.created_at)}
+                      </span>
+                    </div>
+
+                    <div className="admin-membership-request-actions">
+                      <button
+                        type="button"
+                        className="admin-membership-approve"
+                        disabled={processingRequest !== null}
+                        onClick={() =>
+                          void handleOrganizationCreationReview(
+                            request,
+                            "approved"
+                          )
+                        }
+                      >
+                        {isProcessing ? "Processing..." : "Approve"}
+                      </button>
+
+                      <button
+                        type="button"
+                        className="admin-membership-reject"
+                        disabled={processingRequest !== null}
+                        onClick={() =>
+                          void handleOrganizationCreationReview(
+                            request,
+                            "rejected"
+                          )
+                        }
+                      >
+                        Reject
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* =====================================================
             PENDING MEMBERSHIP REQUESTS
         ====================================================== */}
 
@@ -427,9 +629,7 @@ function AdminOrganizations({
 
                       <span>
                         Requested:{" "}
-                        {formatOrganizationDate(
-                          request.requested_at
-                        )}
+                        {formatOrganizationDate(request.requested_at)}
                       </span>
                     </div>
 
@@ -445,9 +645,7 @@ function AdminOrganizations({
                           )
                         }
                       >
-                        {isProcessing
-                          ? "Processing..."
-                          : "Approve"}
+                        {isProcessing ? "Processing..." : "Approve"}
                       </button>
 
                       <button
@@ -535,14 +733,10 @@ function AdminOrganizations({
 
                       <p>
                         Organization:{" "}
-                        <strong>
-                          {submission.organization_name}
-                        </strong>
+                        <strong>{submission.organization_name}</strong>
                       </p>
 
-                      <p>
-                        Steam App ID: {submission.app_id}
-                      </p>
+                      <p>Steam App ID: {submission.app_id}</p>
 
                       <p>
                         Relationship:{" "}
@@ -559,9 +753,7 @@ function AdminOrganizations({
 
                       <span>
                         Submitted:{" "}
-                        {formatOrganizationDate(
-                          submission.added_at
-                        )}
+                        {formatOrganizationDate(submission.added_at)}
                       </span>
                     </div>
 
@@ -577,9 +769,7 @@ function AdminOrganizations({
                           )
                         }
                       >
-                        {isProcessing
-                          ? "Processing..."
-                          : "Approve"}
+                        {isProcessing ? "Processing..." : "Approve"}
                       </button>
 
                       <button
@@ -711,14 +901,11 @@ function AdminOrganizations({
 
                   <div className="admin-organization-card-footer">
                     <span>
-                      Created by user #
-                      {organization.created_by_user_id}
+                      Created by user #{organization.created_by_user_id}
                     </span>
 
                     <span>
-                      {formatOrganizationDate(
-                        organization.created_at
-                      )}
+                      {formatOrganizationDate(organization.created_at)}
                     </span>
                   </div>
 
@@ -731,6 +918,7 @@ function AdminOrganizations({
                         >
                           Target account user ID
                         </label>
+
                         <input
                           id={`initial-admin-user-${organization.organization_id}`}
                           type="number"
@@ -743,10 +931,12 @@ function AdminOrganizations({
                           }
                           placeholder="For example, 42"
                         />
+
                         <p>
                           This staff-only action grants verified
                           organization-admin access to the selected account.
                         </p>
+
                         <div className="admin-initial-admin-actions">
                           <button
                             type="button"
@@ -761,6 +951,7 @@ function AdminOrganizations({
                               ? "Appointing..."
                               : "Appoint admin"}
                           </button>
+
                           <button
                             type="button"
                             className="admin-initial-admin-cancel"
@@ -790,20 +981,28 @@ function AdminOrganizations({
                           : "Appoint first admin"}
                       </button>
                     )}
+
                     {appointmentError &&
                       appointmentFeedbackOrganizationId ===
                         organization.organization_id && (
-                      <p className="admin-initial-admin-error" role="alert">
-                        {appointmentError}
-                      </p>
-                    )}
+                        <p
+                          className="admin-initial-admin-error"
+                          role="alert"
+                        >
+                          {appointmentError}
+                        </p>
+                      )}
+
                     {appointmentSuccess &&
                       appointmentFeedbackOrganizationId ===
                         organization.organization_id && (
-                      <p className="admin-initial-admin-success" role="status">
-                        {appointmentSuccess}
-                      </p>
-                    )}
+                        <p
+                          className="admin-initial-admin-success"
+                          role="status"
+                        >
+                          {appointmentSuccess}
+                        </p>
+                      )}
                   </div>
                 </article>
               ))}

@@ -44,7 +44,6 @@ export type AccountMode = "player" | "developer";
  */
 export type AccountRole = "player" | "developer" | "admin";
 
-
 export interface SignUpRequest {
   username: string;
   email: string;
@@ -53,7 +52,6 @@ export interface SignUpRequest {
   organization_name?: string;
   organization_email?: string;
 }
-
 
 export interface LoginRequest {
   email: string;
@@ -163,7 +161,6 @@ export interface ProfileActivitiesResponse {
   activities: ProfileActivity[];
 }
 
-
 // =========================================================
 // ORGANIZATION TYPES
 // =========================================================
@@ -214,6 +211,7 @@ export function getAdminOrganizationMembers(
     `/api/admin/organizations/${organizationId}/members`
   );
 }
+
 export type OrganizationGameRelationship =
   | "developed"
   | "published"
@@ -263,7 +261,6 @@ export interface AdminOrganizationCreateResponse {
   organization_name: string;
 }
 
-
 export interface AdminOrganizationRequest {
   organization_id: number;
   organization_name: string;
@@ -298,7 +295,89 @@ export interface AdminOrganizationGameSubmissionsResponse {
   count: number;
 }
 
-export type OrganizationMembershipDecision = "verified" | "rejected";
+// =========================================================
+// ORGANIZATION CREATION REQUESTS
+// =========================================================
+
+/*
+ * A player can request the creation of a new organization.
+ *
+ * These requests are reviewed by GameScope platform administrators.
+ * Approval creates the organization and grants its requester
+ * verified organization-admin membership.
+ *
+ * It does NOT grant the platform-wide admin role.
+ */
+export interface AdminOrganizationCreationRequest {
+  request_id: number;
+  user_id: number;
+  username: string;
+  account_email: string;
+  organization_name: string;
+  organization_email: string;
+  request_status: "pending";
+  created_at: string;
+}
+
+export interface AdminOrganizationCreationRequestsResponse {
+  requests: AdminOrganizationCreationRequest[];
+  count: number;
+}
+
+export type OrganizationCreationDecision =
+  | "approved"
+  | "rejected";
+
+export interface AdminOrganizationCreationReviewResponse {
+  message: string;
+  request_id: number;
+  organization_id?: number;
+  status: OrganizationCreationDecision;
+  platform_admin_granted: false;
+}
+
+/*
+ * Retrieve pending requests to create new organizations.
+ *
+ * Platform-admin only.
+ */
+export function getAdminOrganizationCreationRequests(): Promise<AdminOrganizationCreationRequestsResponse> {
+  return request<AdminOrganizationCreationRequestsResponse>(
+    "/api/admin/organization-creation-requests"
+  );
+}
+
+/*
+ * Approve or reject a new organization creation request.
+ *
+ * Approval creates the organization and gives the requester
+ * verified organization-admin membership.
+ *
+ * The requester does not receive platform-wide admin privileges.
+ */
+export function reviewAdminOrganizationCreationRequest(
+  requestId: number,
+  decision: OrganizationCreationDecision
+): Promise<AdminOrganizationCreationReviewResponse> {
+  return request<AdminOrganizationCreationReviewResponse>(
+    `/api/admin/organization-creation-requests/${requestId}`,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ decision }),
+    }
+  );
+}
+
+// =========================================================
+// ORGANIZATION REVIEW TYPES
+// =========================================================
+
+export type OrganizationMembershipDecision =
+  | "verified"
+  | "rejected";
 
 export interface AdminOrganizationMembershipReviewRequest {
   organization_id: number;
@@ -312,7 +391,6 @@ export interface AdminOrganizationMembershipReviewResponse {
   user_id: number;
   status: OrganizationMembershipDecision;
 }
-
 
 export interface AdminOrganizationGameReviewRequest {
   organization_id: number;
@@ -330,7 +408,6 @@ export interface AdminOrganizationGameReviewResponse {
   relationship: OrganizationGameRelationship;
   status: OrganizationGameDecision;
 }
-
 
 export interface AdminOrganizationMembershipRemovalResponse {
   message: string;
@@ -758,6 +835,20 @@ export function logout() {
   });
 }
 
+export interface DeleteAccountResponse {
+  message: string;
+}
+
+export function deleteAccount(password: string) {
+  return request<DeleteAccountResponse>("/api/auth/account", {
+    method: "DELETE",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ password }),
+  });
+}
+
 /*
  * Retrieve all active sessions for the authenticated account.
  */
@@ -837,13 +928,12 @@ export function startSteamLink() {
 /*
  * Begin Steam OpenID sign-in for an account with a linked Steam account.
  *
- * The backend redirects the browser to Steam, then back to
+ * The backend redirects to Steam, then back to
  * /?steam_login=<result>.
  */
 export const STEAM_LOGIN_MODE_KEY = "gamescope-steam-login-mode";
 
 export function startSteamLogin(selectedMode: string) {
-  // Remembered so the app can open the side picked on Sign In
   sessionStorage.setItem(STEAM_LOGIN_MODE_KEY, selectedMode);
   window.location.assign(
     `${API_BASE_URL}/api/auth/steam/login`
@@ -1143,7 +1233,6 @@ export function getPatchImpact(
     { signal }
   );
 }
-
 
 // =========================================================
 // ORGANIZATION API
