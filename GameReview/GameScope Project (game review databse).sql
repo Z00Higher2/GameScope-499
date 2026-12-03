@@ -162,12 +162,13 @@ CREATE TABLE IF NOT EXISTS user_sessions (
 
 -- ============================================================
 -- USER ROLES
--- A user can have both player and developer roles.
+-- Player and platform-admin roles are global. Developer access is derived
+-- from a verified organization membership.
 -- ============================================================
 
 CREATE TABLE IF NOT EXISTS user_roles (
     user_id INT UNSIGNED NOT NULL,
-    role ENUM('player', 'developer') NOT NULL,
+    role ENUM('player', 'developer', 'admin') NOT NULL,
 
     PRIMARY KEY (user_id, role),
 
@@ -476,9 +477,31 @@ CREATE TABLE IF NOT EXISTS organization_memberships (
     organization_id INT UNSIGNED NOT NULL,
     user_id INT UNSIGNED NOT NULL,
     organization_email VARCHAR(255) NULL,
+    membership_role ENUM('member', 'admin') NOT NULL DEFAULT 'member',
+    affiliation_status ENUM(
+        'pending',
+        'verified',
+        'rejected',
+        'removed'
+    ) NOT NULL DEFAULT 'pending',
+    requested_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    reviewed_at DATETIME NULL DEFAULT NULL,
+    reviewed_by_user_id INT UNSIGNED NULL,
+    email_verified_at DATETIME NULL DEFAULT NULL,
+    removed_at DATETIME NULL DEFAULT NULL,
     joined_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     PRIMARY KEY (organization_id, user_id),
+    INDEX idx_org_membership_status_requested (
+        organization_id,
+        affiliation_status,
+        requested_at
+    ),
+    INDEX idx_org_membership_role_status (
+        organization_id,
+        affiliation_status,
+        membership_role
+    ),
 
     CONSTRAINT fk_org_memberships_organization_id
         FOREIGN KEY (organization_id)
@@ -491,6 +514,52 @@ CREATE TABLE IF NOT EXISTS organization_memberships (
         REFERENCES users(user_id)
         ON UPDATE CASCADE
         ON DELETE CASCADE
+) ENGINE = InnoDB;
+
+CREATE TABLE IF NOT EXISTS organization_admin_events (
+    event_id BIGINT UNSIGNED AUTO_INCREMENT NOT NULL,
+    organization_id INT UNSIGNED NOT NULL,
+    actor_user_id INT UNSIGNED NULL,
+    target_user_id INT UNSIGNED NULL,
+    event_type ENUM(
+        'appointed',
+        'promoted',
+        'demoted',
+        'removed',
+        'approved',
+        'rejected'
+    ) NOT NULL,
+    created_at DATETIME NOT NULL,
+
+    PRIMARY KEY (event_id),
+    INDEX idx_org_admin_events_quota (
+        organization_id,
+        event_type,
+        created_at
+    ),
+    INDEX idx_org_admin_events_target (
+        organization_id,
+        target_user_id,
+        created_at
+    ),
+
+    CONSTRAINT fk_org_admin_events_organization
+        FOREIGN KEY (organization_id)
+        REFERENCES organizations(organization_id)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE,
+
+    CONSTRAINT fk_org_admin_events_actor
+        FOREIGN KEY (actor_user_id)
+        REFERENCES users(user_id)
+        ON UPDATE CASCADE
+        ON DELETE SET NULL,
+
+    CONSTRAINT fk_org_admin_events_target
+        FOREIGN KEY (target_user_id)
+        REFERENCES users(user_id)
+        ON UPDATE CASCADE
+        ON DELETE SET NULL
 ) ENGINE = InnoDB;
 
 -- ============================================================

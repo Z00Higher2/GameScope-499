@@ -95,7 +95,7 @@ def ensure_schema():
             for sql in create_tables:
                 cursor.execute(sql)
 
-            profile_columns = (
+            required_columns = (
                 (
                     "users",
                     "display_name",
@@ -121,8 +121,38 @@ def ensure_schema():
                     "company_website",
                     "VARCHAR(512) NULL AFTER developer_role",
                 ),
+                (
+                    "organization_memberships",
+                    "membership_role",
+                    "ENUM('member', 'admin') NOT NULL DEFAULT 'member'",
+                ),
+                (
+                    "organization_memberships",
+                    "requested_at",
+                    "DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP",
+                ),
+                (
+                    "organization_memberships",
+                    "reviewed_at",
+                    "DATETIME NULL DEFAULT NULL",
+                ),
+                (
+                    "organization_memberships",
+                    "reviewed_by_user_id",
+                    "INT UNSIGNED NULL",
+                ),
+                (
+                    "organization_memberships",
+                    "email_verified_at",
+                    "DATETIME NULL DEFAULT NULL",
+                ),
+                (
+                    "organization_memberships",
+                    "removed_at",
+                    "DATETIME NULL DEFAULT NULL",
+                ),
             )
-            for table_name, column_name, definition in profile_columns:
+            for table_name, column_name, definition in required_columns:
                 cursor.execute(
                     """
                     SELECT COUNT(*)
@@ -137,6 +167,159 @@ def ensure_schema():
                     cursor.execute(
                         f"ALTER TABLE {table_name} "
                         f"ADD COLUMN {column_name} {definition}"
+                    )
+
+            cursor.execute(
+                """
+                SELECT COUNT(*)
+                FROM information_schema.columns
+                WHERE table_schema = %s
+                  AND table_name = 'organization_memberships'
+                  AND column_name = 'affiliation_status'
+                """,
+                (database,),
+            )
+            if cursor.fetchone()[0] == 0:
+                cursor.execute(
+                    "ALTER TABLE organization_memberships "
+                    "ADD COLUMN affiliation_status "
+                    "ENUM('pending', 'verified', 'rejected', 'removed') "
+                    "NOT NULL DEFAULT 'verified'"
+                )
+
+            cursor.execute(
+                """
+                SELECT column_type
+                FROM information_schema.columns
+                WHERE table_schema = %s
+                  AND table_name = 'user_roles'
+                  AND column_name = 'role'
+                """,
+                (database,),
+            )
+            role_type = cursor.fetchone()[0]
+            if (
+                role_type.lower().startswith("enum(")
+                and "'admin'" not in role_type.lower()
+            ):
+                expanded_role_type = role_type[:-1] + ", 'admin')"
+                cursor.execute(
+                    "ALTER TABLE user_roles "
+                    f"MODIFY COLUMN role {expanded_role_type} NOT NULL"
+                )
+
+            cursor.execute(
+                """
+                SELECT column_type, column_default
+                FROM information_schema.columns
+                WHERE table_schema = %s
+                  AND table_name = 'organization_memberships'
+                  AND column_name = 'membership_role'
+                """,
+                (database,),
+            )
+            membership_role_type, _ = cursor.fetchone()
+            if (
+                membership_role_type.lower().startswith("enum(")
+                and "'admin'" not in membership_role_type.lower()
+            ):
+                expanded_membership_role_type = (
+                    membership_role_type[:-1] + ", 'admin')"
+                )
+                cursor.execute(
+                    "ALTER TABLE organization_memberships "
+                    "MODIFY COLUMN membership_role "
+                    f"{expanded_membership_role_type} NOT NULL "
+                    "DEFAULT 'member'"
+                )
+
+            cursor.execute(
+                """
+                SELECT column_type, column_default
+                FROM information_schema.columns
+                WHERE table_schema = %s
+                  AND table_name = 'organization_memberships'
+                  AND column_name = 'affiliation_status'
+                """,
+                (database,),
+            )
+            status_type, status_default = cursor.fetchone()
+            if status_type.lower().startswith("enum("):
+                needs_modify = (
+                    "'removed'" not in status_type.lower()
+                    or status_default != "pending"
+                )
+                if needs_modify and "'removed'" not in status_type.lower():
+                    status_type = status_type[:-1] + ", 'removed')"
+                if needs_modify:
+                    cursor.execute(
+                        "ALTER TABLE organization_memberships "
+                        "MODIFY COLUMN affiliation_status "
+                        f"{status_type} NOT NULL DEFAULT 'pending'"
+                    )
+
+            cursor.execute(
+                """
+                UPDATE organization_memberships
+                SET membership_role = 'member'
+                WHERE membership_role IS NULL
+                """
+            )
+            cursor.execute(
+                """
+                UPDATE organization_memberships
+                SET affiliation_status = 'pending'
+                WHERE affiliation_status IS NULL
+                """
+            )
+            cursor.execute(
+                """
+                UPDATE organization_memberships
+                SET requested_at = COALESCE(requested_at, joined_at)
+                WHERE requested_at IS NULL
+                """
+            )
+            cursor.execute(
+                """
+                UPDATE organization_memberships
+                SET removed_at = COALESCE(removed_at, requested_at)
+                WHERE affiliation_status = 'removed'
+                  AND removed_at IS NULL
+                """
+            )
+
+            membership_indexes = (
+                (
+                    "idx_org_membership_status_requested",
+                    (
+                        "organization_id, affiliation_status, "
+                        "requested_at"
+                    ),
+                ),
+                (
+                    "idx_org_membership_role_status",
+                    (
+                        "organization_id, affiliation_status, "
+                        "membership_role"
+                    ),
+                ),
+            )
+            for index_name, index_columns in membership_indexes:
+                cursor.execute(
+                    """
+                    SELECT COUNT(*)
+                    FROM information_schema.statistics
+                    WHERE table_schema = %s
+                      AND table_name = 'organization_memberships'
+                      AND index_name = %s
+                    """,
+                    (database, index_name),
+                )
+                if cursor.fetchone()[0] == 0:
+                    cursor.execute(
+                        "CREATE INDEX "
+                        f"{index_name} ON organization_memberships "
+                        f"({index_columns})"
                     )
 
             cursor.execute(

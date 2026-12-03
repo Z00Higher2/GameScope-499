@@ -282,6 +282,114 @@ def get_current_account(request: Request):
             detail="Authentication required.",
         )
     return account
+
+
+def organization_admin_limits(verified_member_count):
+    """Return the active-admin cap and rolling promotion quota for a tier."""
+    if verified_member_count < 0:
+        raise ValueError("Verified member count cannot be negative.")
+
+    tiers = (
+        (15, 3, 1),
+        (49, 5, 2),
+        (199, 8, 4),
+        (499, 12, 7),
+        (None, 15, 10),
+    )
+    for upper_bound, admin_cap, promotion_quota in tiers:
+        if upper_bound is None or verified_member_count <= upper_bound:
+            return min(admin_cap, verified_member_count), promotion_quota
+
+
+def require_organization_admin(cursor, organization_id, user_id):
+    cursor.execute(
+        """
+        SELECT membership_role, affiliation_status, removed_at
+        FROM organization_memberships
+        WHERE organization_id = %s
+            AND user_id = %s
+        """,
+        (organization_id, user_id),
+    )
+    membership = cursor.fetchone()
+
+    if (
+        membership is None
+        or membership["membership_role"] != "admin"
+        or membership["affiliation_status"] != "verified"
+        or membership["removed_at"] is not None
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="You are not an active administrator of this organization.",
+        )
+
+
+def lock_organization(cursor, organization_id):
+    cursor.execute(
+        """
+        SELECT organization_id
+        FROM organizations
+        WHERE organization_id = %s
+        FOR UPDATE
+        """,
+        (organization_id,),
+    )
+    if cursor.fetchone() is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Organization not found.",
+        )
+
+
+def organization_membership_counts(cursor, organization_id):
+    cursor.execute(
+        """
+        SELECT
+            COUNT(CASE
+                WHEN affiliation_status = 'verified'
+                    AND removed_at IS NULL
+                THEN 1
+            END) AS verified_members,
+            COUNT(CASE
+                WHEN affiliation_status = 'verified'
+                    AND removed_at IS NULL
+                    AND membership_role = 'admin'
+                THEN 1
+            END) AS active_admins
+        FROM organization_memberships
+        WHERE organization_id = %s
+        """,
+        (organization_id,),
+    )
+    return cursor.fetchone()
+
+
+def record_organization_admin_event(
+    cursor,
+    organization_id,
+    actor_user_id,
+    target_user_id,
+    event_type,
+):
+    cursor.execute(
+        """
+        INSERT INTO organization_admin_events (
+            organization_id,
+            actor_user_id,
+            target_user_id,
+            event_type,
+            created_at
+        )
+        VALUES (%s, %s, %s, %s, UTC_TIMESTAMP())
+        """,
+        (
+            organization_id,
+            actor_user_id,
+            target_user_id,
+            event_type,
+        ),
+    )
 def require_role(required_role):
     """
     Require the authenticated account to have
@@ -544,6 +652,11 @@ class OrganizationMembershipReviewRequest(BaseModel):
     user_id: int = Field(gt=0)
     decision: Literal["verified", "rejected"]
 
+
+class OrganizationMembershipDecisionRequest(BaseModel):
+    decision: Literal["verified", "rejected"]
+
+
 class OrganizationGameRequest(BaseModel):
     organization_id: int = Field(gt=0)
     app_id: int = Field(gt=0)
@@ -637,11 +750,52 @@ def remove_organization_membership(
 
     try:
         connection = importer.connect_database(use_database=True)
-        cursor = connection.cursor()
+        cursor = connection.cursor(dictionary=True)
+
+        lock_organization(cursor, request.organization_id)
 
         cursor.execute(
             """
-            DELETE FROM organization_memberships
+            SELECT membership_role, affiliation_status, removed_at
+            FROM organization_memberships
+            WHERE organization_id = %s
+                AND user_id = %s
+            FOR UPDATE
+            """,
+            (
+                request.organization_id,
+                request.user_id,
+            ),
+        )
+        membership = cursor.fetchone()
+        if membership is None or membership["affiliation_status"] == "removed":
+            raise HTTPException(
+                status_code=404,
+                detail="Organization membership not found.",
+            )
+
+        if (
+            membership["membership_role"] == "admin"
+            and membership["affiliation_status"] == "verified"
+            and membership["removed_at"] is None
+        ):
+            counts = organization_membership_counts(
+                cursor,
+                request.organization_id,
+            )
+            if counts["active_admins"] <= 1:
+                raise HTTPException(
+                    status_code=409,
+                    detail="An organization must retain at least one active administrator.",
+                )
+
+        cursor.execute(
+            """
+            UPDATE organization_memberships
+            SET
+                membership_role = 'member',
+                affiliation_status = 'removed',
+                removed_at = UTC_TIMESTAMP()
             WHERE organization_id = %s
                 AND user_id = %s
             """,
@@ -657,6 +811,13 @@ def remove_organization_membership(
                 detail="Organization membership not found.",
             )
 
+        record_organization_admin_event(
+            cursor,
+            request.organization_id,
+            account["user_id"],
+            request.user_id,
+            "removed",
+        )
         connection.commit()
 
         return {
@@ -941,37 +1102,13 @@ def create_organization(
 
         organization_id = cursor.lastrowid
 
-        cursor.execute(
-            """
-            INSERT INTO organization_memberships (
-                organization_id,
-                user_id,
-                membership_role,
-                affiliation_status,
-                email_verified_at,
-                reviewed_at,
-                reviewed_by_user_id
-            )
-            VALUES (
-                %s, %s, 'admin', 'verified',
-                CURRENT_TIMESTAMP,
-                CURRENT_TIMESTAMP,
-                %s
-            )
-            """,
-            (
-                organization_id,
-                account["user_id"],
-                account["user_id"],
-            ),
-        )
-
         connection.commit()
 
         return {
             "message": "Organization registered successfully.",
             "organization_id": organization_id,
             "organization_name": organization_name,
+            "admin_appointment_required": True,
         }
 
     except HTTPException:
@@ -1021,6 +1158,7 @@ def get_pending_organization_requests(
             JOIN users u
                 ON u.user_id = om.user_id
             WHERE om.affiliation_status = 'pending'
+                AND om.removed_at IS NULL
             ORDER BY om.requested_at ASC
             """
         )
@@ -1097,18 +1235,23 @@ def review_organization_membership(
 
     try:
         connection = importer.connect_database(use_database=True)
-        cursor = connection.cursor()
+        cursor = connection.cursor(dictionary=True)
+
+        lock_organization(cursor, request.organization_id)
 
         cursor.execute(
             """
             UPDATE organization_memberships
             SET
                 affiliation_status = %s,
-                reviewed_at = CURRENT_TIMESTAMP,
+                membership_role = 'member',
+                removed_at = NULL,
+                reviewed_at = UTC_TIMESTAMP(),
                 reviewed_by_user_id = %s
             WHERE organization_id = %s
                 AND user_id = %s
                 AND affiliation_status = 'pending'
+                AND removed_at IS NULL
             """,
             (
                 request.decision,
@@ -1124,6 +1267,13 @@ def review_organization_membership(
                 detail="No pending membership request was found.",
             )
 
+        record_organization_admin_event(
+            cursor,
+            request.organization_id,
+            account["user_id"],
+            request.user_id,
+            "approved" if request.decision == "verified" else "rejected",
+        )
         connection.commit()
 
         return {
@@ -1135,6 +1285,637 @@ def review_organization_membership(
             "organization_id": request.organization_id,
             "user_id": request.user_id,
             "status": request.decision,
+        }
+
+    except HTTPException:
+        if connection is not None:
+            connection.rollback()
+        raise
+
+    except MySQLError as error:
+        if connection is not None:
+            connection.rollback()
+        raise database_error(error) from error
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if connection is not None and connection.is_connected():
+            connection.close()
+
+
+@app.post(
+    "/api/admin/organizations/{organization_id}/admins/{user_id}",
+)
+def appoint_initial_organization_admin(
+    organization_id: int = Path(gt=0),
+    user_id: int = Path(gt=0),
+    account=Depends(require_role("admin")),
+):
+    connection = None
+    cursor = None
+
+    try:
+        connection = importer.connect_database(use_database=True)
+        cursor = connection.cursor(dictionary=True)
+        lock_organization(cursor, organization_id)
+
+        counts = organization_membership_counts(cursor, organization_id)
+        if counts["active_admins"] > 0:
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    "An initial administrator can be appointed only when "
+                    "the organization has no active administrators."
+                ),
+            )
+
+        cursor.execute(
+            "SELECT user_id FROM users WHERE user_id = %s",
+            (user_id,),
+        )
+        if cursor.fetchone() is None:
+            raise HTTPException(
+                status_code=404,
+                detail="User not found.",
+            )
+
+        cursor.execute(
+            """
+            INSERT INTO organization_memberships (
+                organization_id,
+                user_id,
+                membership_role,
+                affiliation_status,
+                requested_at,
+                reviewed_at,
+                reviewed_by_user_id,
+                removed_at
+            )
+            VALUES (
+                %s, %s, 'admin', 'verified',
+                UTC_TIMESTAMP(), UTC_TIMESTAMP(), %s, NULL
+            )
+            ON DUPLICATE KEY UPDATE
+                membership_role = 'admin',
+                affiliation_status = 'verified',
+                requested_at = UTC_TIMESTAMP(),
+                reviewed_at = UTC_TIMESTAMP(),
+                reviewed_by_user_id = VALUES(reviewed_by_user_id),
+                removed_at = NULL
+            """,
+            (
+                organization_id,
+                user_id,
+                account["user_id"],
+            ),
+        )
+        record_organization_admin_event(
+            cursor,
+            organization_id,
+            account["user_id"],
+            user_id,
+            "appointed",
+        )
+        connection.commit()
+
+        return {
+            "message": "Initial organization administrator appointed.",
+            "organization_id": organization_id,
+            "user_id": user_id,
+        }
+
+    except HTTPException:
+        if connection is not None:
+            connection.rollback()
+        raise
+
+    except MySQLError as error:
+        if connection is not None:
+            connection.rollback()
+        raise database_error(error) from error
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if connection is not None and connection.is_connected():
+            connection.close()
+
+
+@app.get("/api/organizations/{organization_id}/membership-requests")
+def get_organization_membership_requests(
+    organization_id: int = Path(gt=0),
+    account=Depends(get_current_account),
+):
+    connection = None
+    cursor = None
+
+    try:
+        connection = importer.connect_database(use_database=True)
+        cursor = connection.cursor(dictionary=True)
+        require_organization_admin(
+            cursor,
+            organization_id,
+            account["user_id"],
+        )
+        cursor.execute(
+            """
+            SELECT
+                om.organization_id,
+                o.organization_name,
+                om.user_id,
+                u.username,
+                u.email AS account_email,
+                om.organization_email,
+                om.requested_at
+            FROM organization_memberships om
+            JOIN organizations o
+                ON o.organization_id = om.organization_id
+            JOIN users u
+                ON u.user_id = om.user_id
+            WHERE om.organization_id = %s
+                AND om.affiliation_status = 'pending'
+                AND om.removed_at IS NULL
+            ORDER BY om.requested_at ASC
+            """,
+            (organization_id,),
+        )
+        requests = cursor.fetchall()
+        return {
+            "organization_id": organization_id,
+            "requests": requests,
+            "count": len(requests),
+        }
+
+    except HTTPException:
+        raise
+
+    except MySQLError as error:
+        raise database_error(error) from error
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if connection is not None and connection.is_connected():
+            connection.close()
+
+
+@app.patch(
+    "/api/organizations/{organization_id}/membership-requests/{user_id}",
+)
+def review_organization_membership_request(
+    request: OrganizationMembershipDecisionRequest,
+    organization_id: int = Path(gt=0),
+    user_id: int = Path(gt=0),
+    account=Depends(get_current_account),
+):
+    connection = None
+    cursor = None
+
+    try:
+        connection = importer.connect_database(use_database=True)
+        cursor = connection.cursor(dictionary=True)
+        lock_organization(cursor, organization_id)
+        require_organization_admin(
+            cursor,
+            organization_id,
+            account["user_id"],
+        )
+
+        cursor.execute(
+            """
+            UPDATE organization_memberships
+            SET
+                membership_role = 'member',
+                affiliation_status = %s,
+                removed_at = NULL,
+                reviewed_at = UTC_TIMESTAMP(),
+                reviewed_by_user_id = %s
+            WHERE organization_id = %s
+                AND user_id = %s
+                AND affiliation_status = 'pending'
+                AND removed_at IS NULL
+            """,
+            (
+                request.decision,
+                account["user_id"],
+                organization_id,
+                user_id,
+            ),
+        )
+        if cursor.rowcount == 0:
+            raise HTTPException(
+                status_code=404,
+                detail="No pending membership request was found.",
+            )
+
+        event_type = (
+            "approved"
+            if request.decision == "verified"
+            else "rejected"
+        )
+        record_organization_admin_event(
+            cursor,
+            organization_id,
+            account["user_id"],
+            user_id,
+            event_type,
+        )
+        connection.commit()
+
+        return {
+            "message": (
+                "Membership request approved."
+                if request.decision == "verified"
+                else "Membership request rejected."
+            ),
+            "organization_id": organization_id,
+            "user_id": user_id,
+            "status": request.decision,
+        }
+
+    except HTTPException:
+        if connection is not None:
+            connection.rollback()
+        raise
+
+    except MySQLError as error:
+        if connection is not None:
+            connection.rollback()
+        raise database_error(error) from error
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if connection is not None and connection.is_connected():
+            connection.close()
+
+
+@app.get("/api/organizations/{organization_id}/members")
+def get_organization_admin_members(
+    organization_id: int = Path(gt=0),
+    account=Depends(get_current_account),
+):
+    connection = None
+    cursor = None
+
+    try:
+        connection = importer.connect_database(use_database=True)
+        cursor = connection.cursor(dictionary=True)
+        require_organization_admin(
+            cursor,
+            organization_id,
+            account["user_id"],
+        )
+        cursor.execute(
+            """
+            SELECT
+                om.organization_id,
+                om.user_id,
+                u.username,
+                u.email,
+                om.organization_email,
+                om.membership_role,
+                om.requested_at,
+                om.reviewed_at,
+                om.reviewed_by_user_id
+            FROM organization_memberships om
+            JOIN users u
+                ON u.user_id = om.user_id
+            WHERE om.organization_id = %s
+                AND om.affiliation_status = 'verified'
+                AND om.removed_at IS NULL
+            ORDER BY om.membership_role DESC, om.requested_at ASC
+            """,
+            (organization_id,),
+        )
+        members = cursor.fetchall()
+        return {
+            "organization_id": organization_id,
+            "members": members,
+            "count": len(members),
+        }
+
+    except HTTPException:
+        raise
+
+    except MySQLError as error:
+        raise database_error(error) from error
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if connection is not None and connection.is_connected():
+            connection.close()
+
+
+@app.delete(
+    "/api/organizations/{organization_id}/members/{user_id}",
+)
+def remove_organization_admin_member(
+    organization_id: int = Path(gt=0),
+    user_id: int = Path(gt=0),
+    account=Depends(get_current_account),
+):
+    connection = None
+    cursor = None
+
+    try:
+        connection = importer.connect_database(use_database=True)
+        cursor = connection.cursor(dictionary=True)
+        lock_organization(cursor, organization_id)
+        require_organization_admin(
+            cursor,
+            organization_id,
+            account["user_id"],
+        )
+        cursor.execute(
+            """
+            SELECT membership_role, affiliation_status, removed_at
+            FROM organization_memberships
+            WHERE organization_id = %s
+                AND user_id = %s
+            FOR UPDATE
+            """,
+            (organization_id, user_id),
+        )
+        membership = cursor.fetchone()
+        if (
+            membership is None
+            or membership["affiliation_status"] != "verified"
+            or membership["removed_at"] is not None
+        ):
+            raise HTTPException(
+                status_code=404,
+                detail="Verified organization member not found.",
+            )
+        if membership["membership_role"] == "admin":
+            raise HTTPException(
+                status_code=409,
+                detail="Demote the organization administrator before removing their membership.",
+            )
+
+        cursor.execute(
+            """
+            UPDATE organization_memberships
+            SET
+                affiliation_status = 'removed',
+                removed_at = UTC_TIMESTAMP()
+            WHERE organization_id = %s
+                AND user_id = %s
+                AND affiliation_status = 'verified'
+                AND membership_role = 'member'
+                AND removed_at IS NULL
+            """,
+            (organization_id, user_id),
+        )
+        if cursor.rowcount == 0:
+            raise HTTPException(
+                status_code=404,
+                detail="Verified organization member not found.",
+            )
+        record_organization_admin_event(
+            cursor,
+            organization_id,
+            account["user_id"],
+            user_id,
+            "removed",
+        )
+        connection.commit()
+
+        return {
+            "message": "Organization member removed.",
+            "organization_id": organization_id,
+            "user_id": user_id,
+        }
+
+    except HTTPException:
+        if connection is not None:
+            connection.rollback()
+        raise
+
+    except MySQLError as error:
+        if connection is not None:
+            connection.rollback()
+        raise database_error(error) from error
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if connection is not None and connection.is_connected():
+            connection.close()
+
+
+@app.post(
+    "/api/organizations/{organization_id}/members/{user_id}/admin",
+)
+def promote_organization_member(
+    organization_id: int = Path(gt=0),
+    user_id: int = Path(gt=0),
+    account=Depends(get_current_account),
+):
+    connection = None
+    cursor = None
+
+    try:
+        connection = importer.connect_database(use_database=True)
+        cursor = connection.cursor(dictionary=True)
+        lock_organization(cursor, organization_id)
+        require_organization_admin(
+            cursor,
+            organization_id,
+            account["user_id"],
+        )
+
+        cursor.execute(
+            """
+            SELECT membership_role, affiliation_status, removed_at
+            FROM organization_memberships
+            WHERE organization_id = %s
+                AND user_id = %s
+            FOR UPDATE
+            """,
+            (organization_id, user_id),
+        )
+        membership = cursor.fetchone()
+        if (
+            membership is None
+            or membership["affiliation_status"] != "verified"
+            or membership["removed_at"] is not None
+        ):
+            raise HTTPException(
+                status_code=404,
+                detail="Verified organization member not found.",
+            )
+        if membership["membership_role"] != "member":
+            raise HTTPException(
+                status_code=409,
+                detail="The user is already an organization administrator.",
+            )
+
+        counts = organization_membership_counts(cursor, organization_id)
+        admin_cap, promotion_quota = organization_admin_limits(
+            counts["verified_members"],
+        )
+        if counts["active_admins"] >= admin_cap:
+            raise HTTPException(
+                status_code=409,
+                detail="The organization has reached its active administrator limit.",
+            )
+
+        cursor.execute(
+            """
+            SELECT COUNT(*) AS promotions
+            FROM organization_admin_events
+            WHERE organization_id = %s
+                AND event_type = 'promoted'
+                AND created_at >= UTC_TIMESTAMP() - INTERVAL 30 DAY
+            """,
+            (organization_id,),
+        )
+        promotion_count = cursor.fetchone()["promotions"]
+        if promotion_count >= promotion_quota:
+            raise HTTPException(
+                status_code=409,
+                detail="The organization has reached its rolling 30-day promotion quota.",
+            )
+
+        cursor.execute(
+            """
+            UPDATE organization_memberships
+            SET membership_role = 'admin'
+            WHERE organization_id = %s
+                AND user_id = %s
+                AND membership_role = 'member'
+                AND affiliation_status = 'verified'
+                AND removed_at IS NULL
+            """,
+            (organization_id, user_id),
+        )
+        if cursor.rowcount == 0:
+            raise HTTPException(
+                status_code=409,
+                detail="The member's organization status changed; retry the request.",
+            )
+        record_organization_admin_event(
+            cursor,
+            organization_id,
+            account["user_id"],
+            user_id,
+            "promoted",
+        )
+        connection.commit()
+
+        return {
+            "message": "Organization administrator promoted.",
+            "organization_id": organization_id,
+            "user_id": user_id,
+            "admin_limit": admin_cap,
+            "promotions_remaining": promotion_quota - promotion_count - 1,
+        }
+
+    except HTTPException:
+        if connection is not None:
+            connection.rollback()
+        raise
+
+    except MySQLError as error:
+        if connection is not None:
+            connection.rollback()
+        raise database_error(error) from error
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if connection is not None and connection.is_connected():
+            connection.close()
+
+
+@app.delete(
+    "/api/organizations/{organization_id}/admins/{user_id}",
+)
+def demote_organization_admin(
+    organization_id: int = Path(gt=0),
+    user_id: int = Path(gt=0),
+    account=Depends(get_current_account),
+):
+    connection = None
+    cursor = None
+
+    try:
+        connection = importer.connect_database(use_database=True)
+        cursor = connection.cursor(dictionary=True)
+        lock_organization(cursor, organization_id)
+        require_organization_admin(
+            cursor,
+            organization_id,
+            account["user_id"],
+        )
+        if user_id == account["user_id"]:
+            raise HTTPException(
+                status_code=400,
+                detail="You cannot demote yourself.",
+            )
+
+        cursor.execute(
+            """
+            SELECT membership_role, affiliation_status, removed_at
+            FROM organization_memberships
+            WHERE organization_id = %s
+                AND user_id = %s
+            FOR UPDATE
+            """,
+            (organization_id, user_id),
+        )
+        membership = cursor.fetchone()
+        if (
+            membership is None
+            or membership["membership_role"] != "admin"
+            or membership["affiliation_status"] != "verified"
+            or membership["removed_at"] is not None
+        ):
+            raise HTTPException(
+                status_code=404,
+                detail="Active organization administrator not found.",
+            )
+
+        counts = organization_membership_counts(cursor, organization_id)
+        if counts["active_admins"] <= 1:
+            raise HTTPException(
+                status_code=409,
+                detail="An organization must retain at least one active administrator.",
+            )
+
+        cursor.execute(
+            """
+            UPDATE organization_memberships
+            SET membership_role = 'member'
+            WHERE organization_id = %s
+                AND user_id = %s
+                AND membership_role = 'admin'
+                AND affiliation_status = 'verified'
+                AND removed_at IS NULL
+            """,
+            (organization_id, user_id),
+        )
+        if cursor.rowcount == 0:
+            raise HTTPException(
+                status_code=409,
+                detail="The administrator's status changed; retry the request.",
+            )
+        record_organization_admin_event(
+            cursor,
+            organization_id,
+            account["user_id"],
+            user_id,
+            "demoted",
+        )
+        connection.commit()
+
+        return {
+            "message": "Organization administrator demoted.",
+            "organization_id": organization_id,
+            "user_id": user_id,
         }
 
     except HTTPException:
@@ -1629,7 +2410,9 @@ def request_organization_membership(
             VALUES (%s, %s, %s, 'member', 'pending')
             ON DUPLICATE KEY UPDATE
                 organization_email = VALUES(organization_email),
+                membership_role = 'member',
                 affiliation_status = 'pending',
+                removed_at = NULL,
                 requested_at = CURRENT_TIMESTAMP,
                 reviewed_at = NULL,
                 reviewed_by_user_id = NULL
@@ -2382,9 +3165,7 @@ def reset_password(request: ResetPasswordRequest):
 # Shared by Steam account linking and Steam sign-in
 # ==========================================
 def steam_openid_redirect(return_to):
-    """
-    Send the browser to Steam's OpenID sign-in page.
-    """
+    """Send the browser to Steam's OpenID sign-in page."""
     params = {
         "openid.ns": "http://specs.openid.net/auth/2.0",
         "openid.mode": "checkid_setup",
@@ -2399,26 +3180,21 @@ def steam_openid_redirect(return_to):
             "identifier_select"
         ),
     }
-    steam_url = f"{STEAM_OPENID_URL}?{urlencode(params)}"
     return RedirectResponse(
-        url=steam_url,
+        url=f"{STEAM_OPENID_URL}?{urlencode(params)}",
         status_code=303,
         headers={"Cache-Control": "no-store"},
     )
 
 
 def verify_steam_assertion(request, expected_return_to):
-    """
-    Verify Steam's OpenID response and return the 17-digit Steam ID.
-    The Steam ID is only trusted after Steam confirms the assertion.
-    """
-    # Make sure Steam returned a successful authentication.
+    """Verify Steam's OpenID response and return the 17-digit Steam ID."""
     if request.query_params.get("openid.mode") != "id_res":
         raise HTTPException(
             status_code=400,
             detail="Steam authentication was cancelled or failed.",
         )
-    # Collect the OpenID response fields.
+
     openid_fields = {
         key: value
         for key, value in request.query_params.items()
@@ -2428,7 +3204,7 @@ def verify_steam_assertion(request, expected_return_to):
     identity = openid_fields.get("openid.identity", "")
     response_nonce = openid_fields.get("openid.response_nonce", "")
     return_to = openid_fields.get("openid.return_to", "")
-    # Confirm the response came from the expected OpenID provider.
+
     if (
         openid_fields.get("openid.ns")
         != "http://specs.openid.net/auth/2.0"
@@ -2439,7 +3215,7 @@ def verify_steam_assertion(request, expected_return_to):
             status_code=400,
             detail="Invalid Steam OpenID provider response.",
         )
-    # Both identifiers must refer to the same Steam account.
+
     steam_id_match = re.fullmatch(
         r"https?://steamcommunity\.com/openid/id/([0-9]{17})",
         claimed_id,
@@ -2449,8 +3225,6 @@ def verify_steam_assertion(request, expected_return_to):
             status_code=400,
             detail="Steam returned an invalid account identity.",
         )
-    steam_id = steam_id_match.group(1)
-    # Require the exact callback URL and state originally generated.
     if return_to != expected_return_to:
         raise HTTPException(
             status_code=400,
@@ -2461,7 +3235,7 @@ def verify_steam_assertion(request, expected_return_to):
             status_code=400,
             detail="Steam authentication response is incomplete.",
         )
-    # Ask Steam to verify the original signed assertion.
+
     verification_fields = dict(openid_fields)
     verification_fields["openid.mode"] = "check_authentication"
     try:
@@ -2480,16 +3254,16 @@ def verify_steam_assertion(request, expected_return_to):
             status_code=502,
             detail="Unable to verify your Steam account right now.",
         ) from error
-    verification_text = verification_response.text
+
     if not re.search(
         r"(?m)^is_valid:true\s*$",
-        verification_text,
+        verification_response.text,
     ):
         raise HTTPException(
             status_code=400,
             detail="Steam could not verify this account.",
         )
-    return steam_id
+    return steam_id_match.group(1)
 
 
 # ==========================================
@@ -2583,19 +3357,14 @@ def steam_link_callback(
         status_code=303,
         headers={"Cache-Control": "no-store"},
     )
+
+
 # ==========================================
 # Steam Sign-In
-# Start Steam OpenID Sign-In
 # ==========================================
 @app.get("/api/auth/steam/login")
 def start_steam_login():
-    """
-    Start Steam OpenID sign-in for a GameScope account that
-    already has a linked Steam account.
-
-    The one-time state lives in a short-lived HttpOnly cookie,
-    so no extra database table is needed.
-    """
+    """Start Steam sign-in for an account with a linked Steam account."""
     state = secrets.token_urlsafe(32)
     return_to = (
         f"{STEAM_OPENID_LOGIN_RETURN_URL}"
@@ -2615,10 +3384,7 @@ def start_steam_login():
 
 
 def steam_login_redirect(result, session=None):
-    """
-    Send the browser back to GameScope with the sign-in result
-    and clear the one-time state cookie.
-    """
+    """Redirect to the frontend and clear the one-time state cookie."""
     response = RedirectResponse(
         url=f"{FRONTEND_URL}/?{urlencode({'steam_login': result})}",
         status_code=303,
@@ -2644,31 +3410,27 @@ def steam_login_redirect(result, session=None):
     return response
 
 
-# ==========================================
-# Steam Sign-In
-# Verify Steam OpenID Sign-In Callback
-# ==========================================
 @app.get("/api/auth/steam/login/callback")
 def steam_login_callback(
     request: Request,
     state: str = Query(..., min_length=20, max_length=256),
 ):
-    """
-    Verify Steam's response, then sign in the GameScope account
-    linked to that Steam ID.
-    """
+    """Verify Steam's response and sign in the linked GameScope account."""
     expected_state = request.cookies.get(STEAM_LOGIN_STATE_COOKIE, "")
     if not expected_state or not hmac.compare_digest(expected_state, state):
         return steam_login_redirect("expired")
+
     try:
         steam_id = verify_steam_assertion(
             request,
-            f"{STEAM_OPENID_LOGIN_RETURN_URL}?{urlencode({'state': state})}",
+            f"{STEAM_OPENID_LOGIN_RETURN_URL}"
+            f"?{urlencode({'state': state})}",
         )
     except HTTPException as error:
         return steam_login_redirect(
             "unavailable" if error.status_code == 502 else "failed"
         )
+
     try:
         account = auth.get_user_by_steam_id(steam_id)
         if account is None:
@@ -2676,6 +3438,7 @@ def steam_login_callback(
         session = auth.create_session(account["user_id"])
     except MySQLError as error:
         raise database_error(error) from error
+
     logger.info(
         "Steam sign-in succeeded for GameScope user_id=%s.",
         account["user_id"],

@@ -81,6 +81,7 @@ def get_effective_roles(cursor, user_id):
             FROM organization_memberships
             WHERE user_id = %s
                 AND affiliation_status = 'verified'
+                AND removed_at IS NULL
         ) AS is_verified_developer
         """,
         (user_id,),
@@ -1238,13 +1239,7 @@ def get_steam_account(user_id):
 
 
 def get_user_by_steam_id(steam_id):
-    """
-    Find the GameScope user linked to a verified Steam account,
-    for Steam sign-in.
-
-    Returns None if no GameScope account is linked to it.
-    """
-
+    """Find the GameScope user linked to a verified Steam account."""
     if not re.fullmatch(r"[0-9]{17}", str(steam_id or "")):
         return None
 
@@ -1265,9 +1260,7 @@ def get_user_by_steam_id(steam_id):
             """,
             (str(steam_id),),
         )
-
         user = cursor.fetchone()
-
         if not user:
             return None
 
@@ -1285,7 +1278,6 @@ def get_user_by_steam_id(steam_id):
     finally:
         if cursor:
             cursor.close()
-
         if connection:
             connection.close()
 
@@ -1419,6 +1411,55 @@ def delete_user_account(user_id, password):
                 "Transfer or delete your organizations before "
                 "deleting this account."
             )
+
+        cursor.execute(
+            """
+            SELECT organization_id
+            FROM organization_memberships
+            WHERE user_id = %s
+            ORDER BY organization_id
+            """,
+            (user_id,),
+        )
+        organization_ids = [
+            row["organization_id"]
+            for row in cursor.fetchall()
+        ]
+
+        for organization_id in organization_ids:
+            cursor.execute(
+                """
+                SELECT organization_id
+                FROM organizations
+                WHERE organization_id = %s
+                FOR UPDATE
+                """,
+                (organization_id,),
+            )
+            if cursor.fetchone() is None:
+                continue
+
+            cursor.execute(
+                """
+                SELECT user_id
+                FROM organization_memberships
+                WHERE organization_id = %s
+                    AND membership_role = 'admin'
+                    AND affiliation_status = 'verified'
+                    AND removed_at IS NULL
+                FOR UPDATE
+                """,
+                (organization_id,),
+            )
+            active_admin_ids = {
+                row["user_id"]
+                for row in cursor.fetchall()
+            }
+            if user_id in active_admin_ids and len(active_admin_ids) <= 1:
+                raise ValueError(
+                    "Appoint another organization administrator before "
+                    "deleting this account."
+                )
 
         # Revoke all sessions for the user.
         cursor.execute(
