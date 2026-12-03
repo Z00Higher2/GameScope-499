@@ -657,6 +657,10 @@ class OrganizationMembershipDecisionRequest(BaseModel):
     decision: Literal["verified", "rejected"]
 
 
+class OrganizationCreationReviewRequest(BaseModel):
+    decision: Literal["approved", "rejected"]
+
+
 class OrganizationGameRequest(BaseModel):
     organization_id: int = Field(gt=0)
     app_id: int = Field(gt=0)
@@ -1178,6 +1182,235 @@ def get_pending_organization_requests(
             cursor.close()
         if connection is not None and connection.is_connected():
             connection.close()
+
+@app.get("/api/admin/organization-creation-requests")
+def get_organization_creation_requests(
+    account=Depends(require_role("admin")),
+):
+    """List pending requests to register a new organization."""
+    connection = None
+    cursor = None
+
+    try:
+        connection = importer.connect_database(use_database=True)
+        cursor = connection.cursor(dictionary=True)
+        cursor.execute(
+            """
+            SELECT
+                ocr.request_id,
+                ocr.user_id,
+                u.username,
+                u.email AS account_email,
+                ocr.organization_name,
+                ocr.organization_email,
+                ocr.request_status,
+                ocr.created_at
+            FROM organization_creation_requests AS ocr
+            JOIN users AS u
+                ON u.user_id = ocr.user_id
+            WHERE ocr.request_status = 'pending'
+            ORDER BY ocr.created_at ASC
+            """
+        )
+        requests = cursor.fetchall()
+        return {
+            "requests": requests,
+            "count": len(requests),
+        }
+
+    except MySQLError as error:
+        raise database_error(error) from error
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if connection is not None and connection.is_connected():
+            connection.close()
+
+
+@app.patch("/api/admin/organization-creation-requests/{request_id}")
+def review_organization_creation_request(
+    request: OrganizationCreationReviewRequest,
+    request_id: int = Path(gt=0),
+    account=Depends(require_role("admin")),
+):
+    """
+    A platform administrator may approve or reject a new-organization
+    request. Approval creates the organization and appoints the requester
+    as its first verified organization administrator. It does not grant
+    the platform-wide admin role.
+    """
+    connection = None
+    cursor = None
+
+    try:
+        connection = importer.connect_database(use_database=True)
+        cursor = connection.cursor(dictionary=True)
+
+        cursor.execute(
+            """
+            SELECT
+                request_id,
+                user_id,
+                organization_name,
+                organization_email,
+                request_status
+            FROM organization_creation_requests
+            WHERE request_id = %s
+            FOR UPDATE
+            """,
+            (request_id,),
+        )
+        creation_request = cursor.fetchone()
+
+        if (
+            creation_request is None
+            or creation_request["request_status"] != "pending"
+        ):
+            raise HTTPException(
+                status_code=404,
+                detail="No pending organization creation request was found.",
+            )
+
+        if request.decision == "rejected":
+            cursor.execute(
+                """
+                UPDATE organization_creation_requests
+                SET
+                    request_status = 'rejected',
+                    reviewed_by = %s,
+                    reviewed_at = UTC_TIMESTAMP()
+                WHERE request_id = %s
+                    AND request_status = 'pending'
+                """,
+                (account["user_id"], request_id),
+            )
+            if cursor.rowcount == 0:
+                raise HTTPException(
+                    status_code=409,
+                    detail="This organization request has already been reviewed.",
+                )
+            connection.commit()
+            return {
+                "message": "Organization creation request rejected.",
+                "request_id": request_id,
+                "status": "rejected",
+            }
+
+        organization_name = creation_request["organization_name"].strip()
+
+        cursor.execute(
+            """
+            SELECT organization_id
+            FROM organizations
+            WHERE LOWER(organization_name) = LOWER(%s)
+            FOR UPDATE
+            """,
+            (organization_name,),
+        )
+        if cursor.fetchone() is not None:
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    "An organization with this name already exists. "
+                    "Resolve the duplicate before approving this request."
+                ),
+            )
+
+        cursor.execute(
+            """
+            INSERT INTO organizations (
+                organization_name,
+                created_by_user_id
+            )
+            VALUES (%s, %s)
+            """,
+            (organization_name, creation_request["user_id"]),
+        )
+        organization_id = cursor.lastrowid
+
+        cursor.execute(
+            """
+            INSERT INTO organization_memberships (
+                organization_id,
+                user_id,
+                organization_email,
+                membership_role,
+                affiliation_status,
+                requested_at,
+                reviewed_at,
+                reviewed_by_user_id,
+                removed_at
+            )
+            VALUES (
+                %s, %s, %s, 'admin', 'verified',
+                UTC_TIMESTAMP(), UTC_TIMESTAMP(), %s, NULL
+            )
+            """,
+            (
+                organization_id,
+                creation_request["user_id"],
+                creation_request["organization_email"],
+                account["user_id"],
+            ),
+        )
+
+        cursor.execute(
+            """
+            UPDATE organization_creation_requests
+            SET
+                request_status = 'approved',
+                reviewed_by = %s,
+                reviewed_at = UTC_TIMESTAMP()
+            WHERE request_id = %s
+                AND request_status = 'pending'
+            """,
+            (account["user_id"], request_id),
+        )
+        if cursor.rowcount == 0:
+            raise HTTPException(
+                status_code=409,
+                detail="This organization request has already been reviewed.",
+            )
+
+        record_organization_admin_event(
+            cursor,
+            organization_id,
+            account["user_id"],
+            creation_request["user_id"],
+            "appointed",
+        )
+
+        connection.commit()
+        return {
+            "message": (
+                "Organization approved. The requester is now its first "
+                "organization administrator."
+            ),
+            "request_id": request_id,
+            "organization_id": organization_id,
+            "organization_name": organization_name,
+            "user_id": creation_request["user_id"],
+            "status": "approved",
+            "platform_admin_granted": False,
+        }
+
+    except HTTPException:
+        if connection is not None:
+            connection.rollback()
+        raise
+
+    except MySQLError as error:
+        if connection is not None:
+            connection.rollback()
+        raise database_error(error) from error
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if connection is not None and connection.is_connected():
+            connection.close()
+
 
 @app.get("/api/organizations/membership")
 def get_organization_membership(
@@ -1831,6 +2064,130 @@ def promote_organization_member(
             connection.close()
 
 
+
+@app.delete(
+    "/api/organizations/{organization_id}/admins/{user_id}",
+)
+def demote_organization_admin(
+    organization_id: int = Path(gt=0),
+    user_id: int = Path(gt=0),
+    account=Depends(get_current_account),
+):
+    connection = None
+    cursor = None
+
+    try:
+        connection = importer.connect_database(use_database=True)
+        cursor = connection.cursor(dictionary=True)
+
+        lock_organization(cursor, organization_id)
+
+        require_organization_admin(
+            cursor,
+            organization_id,
+            account["user_id"],
+        )
+
+        # Prevent administrators from demoting themselves.
+        if user_id == account["user_id"]:
+            raise HTTPException(
+                status_code=409,
+                detail="You cannot demote yourself.",
+            )
+
+        cursor.execute(
+            """
+            SELECT membership_role, affiliation_status, removed_at
+            FROM organization_memberships
+            WHERE organization_id = %s
+                AND user_id = %s
+            FOR UPDATE
+            """,
+            (organization_id, user_id),
+        )
+
+        membership = cursor.fetchone()
+
+        if (
+            membership is None
+            or membership["affiliation_status"] != "verified"
+            or membership["removed_at"] is not None
+        ):
+            raise HTTPException(
+                status_code=404,
+                detail="Verified organization administrator not found.",
+            )
+
+        if membership["membership_role"] != "admin":
+            raise HTTPException(
+                status_code=409,
+                detail="The user is not an organization administrator.",
+            )
+
+        # Protect the organization from losing its last active administrator.
+        counts = organization_membership_counts(
+            cursor,
+            organization_id,
+        )
+
+        if counts["active_admins"] <= 1:
+            raise HTTPException(
+                status_code=409,
+                detail="The last active organization administrator cannot be demoted.",
+            )
+
+        cursor.execute(
+            """
+            UPDATE organization_memberships
+            SET membership_role = 'member'
+            WHERE organization_id = %s
+                AND user_id = %s
+                AND membership_role = 'admin'
+                AND affiliation_status = 'verified'
+                AND removed_at IS NULL
+            """,
+            (organization_id, user_id),
+        )
+
+        if cursor.rowcount == 0:
+            raise HTTPException(
+                status_code=409,
+                detail="The administrator's organization status changed; retry the request.",
+            )
+
+        record_organization_admin_event(
+            cursor,
+            organization_id,
+            account["user_id"],
+            user_id,
+            "demoted",
+        )
+
+        connection.commit()
+
+        return {
+            "message": "Organization administrator demoted.",
+            "organization_id": organization_id,
+            "user_id": user_id,
+        }
+
+    except HTTPException:
+        if connection is not None:
+            connection.rollback()
+        raise
+
+    except MySQLError as error:
+        if connection is not None:
+            connection.rollback()
+        raise database_error(error) from error
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if connection is not None and connection.is_connected():
+            connection.close()
+
+
 @app.delete(
     "/api/organizations/{organization_id}/admins/{user_id}",
 )
@@ -2326,125 +2683,32 @@ def request_organization_membership(
     request: OrganizationRequest,
     account=Depends(get_current_account),
 ):
-    organization_name = request.organization_name.strip()
-    organization_email = request.organization_email.strip().lower()
-
-    if not organization_name or not organization_email:
-        raise HTTPException(
-            status_code=400,
-            detail="Organization name and email are required.",
-        )
-
-    if not re.fullmatch(
-        r"[^@\s]+@[^@\s]+\.[^@\s]+",
-        organization_email,
-    ):
-        raise HTTPException(
-            status_code=400,
-            detail="Enter a valid organization email address.",
-        )
-
-    connection = None
-    cursor = None
-
+    """
+    Request developer access for an existing organization or submit a
+    new-organization request. The authenticated player account is retained.
+    """
     try:
-        connection = importer.connect_database(use_database=True)
-        cursor = connection.cursor(dictionary=True)
-
-        cursor.execute(
-            """
-            SELECT organization_id
-            FROM organizations
-            WHERE LOWER(organization_name) = LOWER(%s)
-            """,
-            (organization_name,),
+        result = auth.upgrade_player_to_developer(
+            user_id=account["user_id"],
+            organization_name=request.organization_name,
+            organization_email=request.organization_email,
         )
-
-        organization = cursor.fetchone()
-
-        if organization is None:
-            raise HTTPException(
-                status_code=404,
-                detail=(
-                    "This organization has not been registered yet. "
-                    "Contact the GameScope administrator."
-                ),
-            )
-
-        organization_id = organization["organization_id"]
-        user_id = account["user_id"]
-
-        cursor.execute(
-            """
-            SELECT affiliation_status
-            FROM organization_memberships
-            WHERE organization_id = %s
-                AND user_id = %s
-            """,
-            (organization_id, user_id),
-        )
-
-        existing = cursor.fetchone()
-
-        if existing and existing["affiliation_status"] == "verified":
-            raise HTTPException(
-                status_code=409,
-                detail="You are already a verified member of this organization.",
-            )
-
-        if existing and existing["affiliation_status"] == "pending":
-            raise HTTPException(
-                status_code=409,
-                detail="Your membership request is already pending.",
-            )
-
-        cursor.execute(
-            """
-            INSERT INTO organization_memberships (
-                organization_id,
-                user_id,
-                organization_email,
-                membership_role,
-                affiliation_status
-            )
-            VALUES (%s, %s, %s, 'member', 'pending')
-            ON DUPLICATE KEY UPDATE
-                organization_email = VALUES(organization_email),
-                membership_role = 'member',
-                affiliation_status = 'pending',
-                removed_at = NULL,
-                requested_at = CURRENT_TIMESTAMP,
-                reviewed_at = NULL,
-                reviewed_by_user_id = NULL
-            """,
-            (organization_id, user_id, organization_email),
-        )
-
-        connection.commit()
-
         return {
-            "message": (
-                "Organization membership request submitted. "
-                "Developer access will be available after administrator approval."
+            "message": result.get(
+                "message",
+                "Developer access request submitted. "
+                "Access will be available after administrator approval.",
             ),
-            "status": "pending",
+            **result,
         }
-
-    except HTTPException:
-        if connection is not None:
-            connection.rollback()
-        raise
-
+    except ValueError as error:
+        raise HTTPException(
+            status_code=400,
+            detail=str(error),
+        ) from error
     except MySQLError as error:
-        if connection is not None:
-            connection.rollback()
         raise database_error(error) from error
 
-    finally:
-        if cursor is not None:
-            cursor.close()
-        if connection is not None and connection.is_connected():
-            connection.close()
 
 # ==========================================
 # Authentication Routes

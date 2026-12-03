@@ -30,8 +30,10 @@ CREATE TABLE IF NOT EXISTS users (
     UNIQUE KEY uq_users_email (email)
 ) ENGINE = InnoDB;
 
--- Add the column to existing installations where CREATE TABLE did not update
--- the pre-existing users table.
+-- ============================================================
+-- USERS: EXISTING INSTALLATION MIGRATIONS
+-- ============================================================
+
 SET @display_name_column_exists = (
     SELECT COUNT(*)
     FROM INFORMATION_SCHEMA.COLUMNS
@@ -39,11 +41,13 @@ SET @display_name_column_exists = (
       AND TABLE_NAME = 'users'
       AND COLUMN_NAME = 'display_name'
 );
+
 SET @display_name_migration = IF(
     @display_name_column_exists = 0,
     'ALTER TABLE users ADD COLUMN display_name VARCHAR(30) NULL AFTER password_hash',
     'SELECT 1'
 );
+
 PREPARE display_name_migration_stmt FROM @display_name_migration;
 EXECUTE display_name_migration_stmt;
 DEALLOCATE PREPARE display_name_migration_stmt;
@@ -55,62 +59,16 @@ SET @profile_picture_column_exists = (
       AND TABLE_NAME = 'users'
       AND COLUMN_NAME = 'profile_picture_data'
 );
+
 SET @profile_picture_migration = IF(
     @profile_picture_column_exists = 0,
     'ALTER TABLE users ADD COLUMN profile_picture_data MEDIUMTEXT NULL AFTER display_name',
     'SELECT 1'
 );
+
 PREPARE profile_picture_migration_stmt FROM @profile_picture_migration;
 EXECUTE profile_picture_migration_stmt;
 DEALLOCATE PREPARE profile_picture_migration_stmt;
-
-SET @company_name_column_exists = (
-    SELECT COUNT(*)
-    FROM INFORMATION_SCHEMA.COLUMNS
-    WHERE TABLE_SCHEMA = DATABASE()
-      AND TABLE_NAME = 'developer_profiles'
-      AND COLUMN_NAME = 'company_name'
-);
-SET @company_name_migration = IF(
-    @company_name_column_exists = 0,
-    'ALTER TABLE developer_profiles ADD COLUMN company_name VARCHAR(255) NULL AFTER organization_type',
-    'SELECT 1'
-);
-PREPARE company_name_migration_stmt FROM @company_name_migration;
-EXECUTE company_name_migration_stmt;
-DEALLOCATE PREPARE company_name_migration_stmt;
-
-SET @developer_role_column_exists = (
-    SELECT COUNT(*)
-    FROM INFORMATION_SCHEMA.COLUMNS
-    WHERE TABLE_SCHEMA = DATABASE()
-      AND TABLE_NAME = 'developer_profiles'
-      AND COLUMN_NAME = 'developer_role'
-);
-SET @developer_role_migration = IF(
-    @developer_role_column_exists = 0,
-    'ALTER TABLE developer_profiles ADD COLUMN developer_role VARCHAR(100) NULL AFTER company_name',
-    'SELECT 1'
-);
-PREPARE developer_role_migration_stmt FROM @developer_role_migration;
-EXECUTE developer_role_migration_stmt;
-DEALLOCATE PREPARE developer_role_migration_stmt;
-
-SET @company_website_column_exists = (
-    SELECT COUNT(*)
-    FROM INFORMATION_SCHEMA.COLUMNS
-    WHERE TABLE_SCHEMA = DATABASE()
-      AND TABLE_NAME = 'developer_profiles'
-      AND COLUMN_NAME = 'company_website'
-);
-SET @company_website_migration = IF(
-    @company_website_column_exists = 0,
-    'ALTER TABLE developer_profiles ADD COLUMN company_website VARCHAR(512) NULL AFTER developer_role',
-    'SELECT 1'
-);
-PREPARE company_website_migration_stmt FROM @company_website_migration;
-EXECUTE company_website_migration_stmt;
-DEALLOCATE PREPARE company_website_migration_stmt;
 
 -- Existing accounts start with their current username as the display name.
 UPDATE users
@@ -162,8 +120,8 @@ CREATE TABLE IF NOT EXISTS user_sessions (
 
 -- ============================================================
 -- USER ROLES
--- Player and platform-admin roles are global. Developer access is derived
--- from a verified organization membership.
+-- Player and platform-admin roles are global.
+-- Developer access is derived from verified organization membership.
 -- ============================================================
 
 CREATE TABLE IF NOT EXISTS user_roles (
@@ -226,6 +184,7 @@ CREATE TABLE IF NOT EXISTS developer_profiles (
         'organization',
         'other'
     ) NULL,
+
     company_name VARCHAR(255) NULL,
     developer_role VARCHAR(100) NULL,
     company_website VARCHAR(512) NULL,
@@ -243,6 +202,65 @@ CREATE TABLE IF NOT EXISTS developer_profiles (
         ON UPDATE CASCADE
         ON DELETE CASCADE
 ) ENGINE = InnoDB;
+
+-- ============================================================
+-- DEVELOPER PROFILES: EXISTING INSTALLATION MIGRATIONS
+-- These must run AFTER developer_profiles has been created.
+-- ============================================================
+
+SET @company_name_column_exists = (
+    SELECT COUNT(*)
+    FROM INFORMATION_SCHEMA.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'developer_profiles'
+      AND COLUMN_NAME = 'company_name'
+);
+
+SET @company_name_migration = IF(
+    @company_name_column_exists = 0,
+    'ALTER TABLE developer_profiles ADD COLUMN company_name VARCHAR(255) NULL AFTER organization_type',
+    'SELECT 1'
+);
+
+PREPARE company_name_migration_stmt FROM @company_name_migration;
+EXECUTE company_name_migration_stmt;
+DEALLOCATE PREPARE company_name_migration_stmt;
+
+SET @developer_role_column_exists = (
+    SELECT COUNT(*)
+    FROM INFORMATION_SCHEMA.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'developer_profiles'
+      AND COLUMN_NAME = 'developer_role'
+);
+
+SET @developer_role_migration = IF(
+    @developer_role_column_exists = 0,
+    'ALTER TABLE developer_profiles ADD COLUMN developer_role VARCHAR(100) NULL AFTER company_name',
+    'SELECT 1'
+);
+
+PREPARE developer_role_migration_stmt FROM @developer_role_migration;
+EXECUTE developer_role_migration_stmt;
+DEALLOCATE PREPARE developer_role_migration_stmt;
+
+SET @company_website_column_exists = (
+    SELECT COUNT(*)
+    FROM INFORMATION_SCHEMA.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'developer_profiles'
+      AND COLUMN_NAME = 'company_website'
+);
+
+SET @company_website_migration = IF(
+    @company_website_column_exists = 0,
+    'ALTER TABLE developer_profiles ADD COLUMN company_website VARCHAR(512) NULL AFTER developer_role',
+    'SELECT 1'
+);
+
+PREPARE company_website_migration_stmt FROM @company_website_migration;
+EXECUTE company_website_migration_stmt;
+DEALLOCATE PREPARE company_website_migration_stmt;
 
 -- ============================================================
 -- PROFILE FAVORITES AND ACTIVITY
@@ -320,7 +338,10 @@ CREATE TABLE IF NOT EXISTS games (
     INDEX idx_game_name (game_name)
 ) ENGINE = InnoDB;
 
--- Steam genres/categories, SteamSpy community tags, and GameScope user tags.
+-- ============================================================
+-- GAME TAGS
+-- ============================================================
+
 CREATE TABLE IF NOT EXISTS game_tags (
     tag_id INT UNSIGNED AUTO_INCREMENT NOT NULL,
     tag_name VARCHAR(191) NOT NULL,
@@ -339,16 +360,19 @@ CREATE TABLE IF NOT EXISTS game_tag_assignments (
         ON UPDATE CURRENT_TIMESTAMP,
 
     PRIMARY KEY (game_id, tag_id),
+
     CONSTRAINT fk_game_tag_assignments_game_id
         FOREIGN KEY (game_id)
         REFERENCES games(game_id)
         ON UPDATE CASCADE
         ON DELETE CASCADE,
+
     CONSTRAINT fk_game_tag_assignments_tag_id
         FOREIGN KEY (tag_id)
         REFERENCES game_tags(tag_id)
         ON UPDATE CASCADE
         ON DELETE CASCADE,
+
     INDEX idx_game_tag_assignments_tag_id (tag_id)
 ) ENGINE = InnoDB;
 
@@ -420,7 +444,8 @@ CREATE TABLE IF NOT EXISTS steam_link_states (
 
     INDEX idx_steam_link_states_user (user_id),
     INDEX idx_steam_link_states_expiry (expires_at)
-) ENGINE=InnoDB;
+) ENGINE = InnoDB;
+
 -- ============================================================
 -- PLAYER GAMES
 -- ============================================================
@@ -470,6 +495,50 @@ CREATE TABLE IF NOT EXISTS organizations (
 ) ENGINE = InnoDB;
 
 -- ============================================================
+-- ORGANIZATION CREATION REQUESTS
+-- Requests must be approved by a GameScope platform administrator
+-- before an organization is created.
+-- ============================================================
+
+CREATE TABLE IF NOT EXISTS organization_creation_requests (
+    request_id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+
+    user_id INT UNSIGNED NOT NULL,
+
+    organization_name VARCHAR(255) NOT NULL,
+    organization_email VARCHAR(255) NOT NULL,
+
+    request_status ENUM(
+        'pending',
+        'approved',
+        'rejected'
+    ) NOT NULL DEFAULT 'pending',
+
+    reviewed_by INT UNSIGNED NULL,
+    reviewed_at TIMESTAMP NULL DEFAULT NULL,
+    review_notes TEXT NULL,
+
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ON UPDATE CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_org_creation_request_user
+        FOREIGN KEY (user_id)
+        REFERENCES users(user_id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT fk_org_creation_request_reviewer
+        FOREIGN KEY (reviewed_by)
+        REFERENCES users(user_id)
+        ON DELETE SET NULL,
+
+    INDEX idx_org_creation_status (request_status),
+    INDEX idx_org_creation_user (user_id),
+    INDEX idx_org_creation_created (created_at)
+) ENGINE = InnoDB;
+
+-- ============================================================
 -- ORGANIZATION MEMBERSHIPS
 -- ============================================================
 
@@ -477,13 +546,16 @@ CREATE TABLE IF NOT EXISTS organization_memberships (
     organization_id INT UNSIGNED NOT NULL,
     user_id INT UNSIGNED NOT NULL,
     organization_email VARCHAR(255) NULL,
+
     membership_role ENUM('member', 'admin') NOT NULL DEFAULT 'member',
+
     affiliation_status ENUM(
         'pending',
         'verified',
         'rejected',
         'removed'
     ) NOT NULL DEFAULT 'pending',
+
     requested_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     reviewed_at DATETIME NULL DEFAULT NULL,
     reviewed_by_user_id INT UNSIGNED NULL,
@@ -492,11 +564,13 @@ CREATE TABLE IF NOT EXISTS organization_memberships (
     joined_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     PRIMARY KEY (organization_id, user_id),
+
     INDEX idx_org_membership_status_requested (
         organization_id,
         affiliation_status,
         requested_at
     ),
+
     INDEX idx_org_membership_role_status (
         organization_id,
         affiliation_status,
@@ -516,11 +590,16 @@ CREATE TABLE IF NOT EXISTS organization_memberships (
         ON DELETE CASCADE
 ) ENGINE = InnoDB;
 
+-- ============================================================
+-- ORGANIZATION ADMIN EVENTS
+-- ============================================================
+
 CREATE TABLE IF NOT EXISTS organization_admin_events (
     event_id BIGINT UNSIGNED AUTO_INCREMENT NOT NULL,
     organization_id INT UNSIGNED NOT NULL,
     actor_user_id INT UNSIGNED NULL,
     target_user_id INT UNSIGNED NULL,
+
     event_type ENUM(
         'appointed',
         'promoted',
@@ -529,14 +608,17 @@ CREATE TABLE IF NOT EXISTS organization_admin_events (
         'approved',
         'rejected'
     ) NOT NULL,
+
     created_at DATETIME NOT NULL,
 
     PRIMARY KEY (event_id),
+
     INDEX idx_org_admin_events_quota (
         organization_id,
         event_type,
         created_at
     ),
+
     INDEX idx_org_admin_events_target (
         organization_id,
         target_user_id,
@@ -689,7 +771,6 @@ CREATE TABLE IF NOT EXISTS reviews_import (
 
 -- ============================================================
 -- REVIEW FILTER RUNS
--- How many reviews the junk filter removed and why.
 -- ============================================================
 
 CREATE TABLE IF NOT EXISTS review_filter_runs (
@@ -712,7 +793,6 @@ CREATE TABLE IF NOT EXISTS review_filter_runs (
 
 -- ============================================================
 -- ISSUE STATUSES
--- The status a developer sets for each issue on the Issues page.
 -- ============================================================
 
 CREATE TABLE IF NOT EXISTS issue_statuses (
@@ -739,14 +819,13 @@ CREATE TABLE IF NOT EXISTS issue_statuses (
 
 -- ============================================================
 -- GAME SEARCHES
--- How many times each game was searched on the site.
--- Used by trending cards.
 -- ============================================================
 
 CREATE TABLE IF NOT EXISTS game_searches (
     app_id INT UNSIGNED NOT NULL,
     game_name VARCHAR(255),
     searches INT UNSIGNED NOT NULL DEFAULT 0,
+
     last_searched_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
         ON UPDATE CURRENT_TIMESTAMP,
 
@@ -755,7 +834,7 @@ CREATE TABLE IF NOT EXISTS game_searches (
 ) ENGINE = InnoDB;
 
 -- ============================================================
--- MIGRATION FOR EXISTING DATABASES
+-- MIGRATIONS FOR EXISTING DATABASES
 -- Run applicable migrations separately when upgrading an existing DB.
 -- Skip on a fresh installation.
 -- ============================================================
@@ -806,8 +885,10 @@ DESCRIBE steam_accounts;
 DESCRIBE steam_library_games;
 DESCRIBE player_games;
 DESCRIBE organizations;
+DESCRIBE organization_creation_requests;
 DESCRIBE organization_memberships;
 DESCRIBE organization_games;
+DESCRIBE organization_admin_events;
 
 -- ============================================================
 -- DATA INSPECTION
@@ -835,8 +916,24 @@ SELECT * FROM steam_accounts;
 SELECT * FROM steam_library_games;
 SELECT * FROM player_games;
 SELECT * FROM organizations;
+SELECT * FROM organization_creation_requests;
 SELECT * FROM organization_memberships;
 SELECT * FROM organization_games;
+SELECT * FROM organization_admin_events;
 
 
+SELECT
+    user_id,
+    organization_id,
+    membership_role,
+    affiliation_status,
+    removed_at
+FROM organization_memberships
+WHERE organization_id = (
+    SELECT organization_id
+    FROM organizations
+    WHERE organization_name = 'New Player Game Studio'
+);
 
+SHOW COLUMNS FROM organization_admin_events
+LIKE 'event_type';

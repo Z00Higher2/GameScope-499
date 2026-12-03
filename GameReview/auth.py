@@ -13,6 +13,9 @@ Handles:
 - Password reset token validation
 - Secure password resets
 - Steam account linking and unlinking
+- Developer membership requests
+- Organization creation requests
+- Existing player upgrades to developer access
 """
 
 import re
@@ -37,6 +40,9 @@ SESSION_DURATION_DAYS = 7
 # Password reset links expire after 15 minutes.
 PASSWORD_RESET_DURATION_MINUTES = 15
 
+# Steam linking states expire after 10 minutes.
+STEAM_LINK_STATE_DURATION_MINUTES = 10
+
 
 # ============================================================
 # TOKEN HASHING
@@ -52,14 +58,20 @@ def hash_password_reset_token(token):
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
+# ============================================================
+# EFFECTIVE ROLES
+# ============================================================
 
 def get_effective_roles(cursor, user_id):
     """
     Return the user's effective permissions.
 
     Player and admin roles come from user_roles.
-    Developer access requires at least one verified
-    organization membership.
+    Developer access requires at least one verified,
+    nonremoved organization membership.
+
+    Organization administrators do not automatically
+    receive the platform-wide admin role.
     """
 
     cursor.execute(
@@ -89,14 +101,14 @@ def get_effective_roles(cursor, user_id):
 
     membership = cursor.fetchone()
 
-    if membership["is_verified_developer"]:
+    if membership and membership["is_verified_developer"]:
         roles.append("developer")
 
     return roles
 
 
 # ============================================================
-# REGISTRATION
+# REGISTRATION VALIDATION
 # ============================================================
 
 def validate_registration(username, email, password, selected_mode):
@@ -118,8 +130,11 @@ def validate_registration(username, email, password, selected_mode):
     ):
         raise ValueError("Please enter a valid email address.")
 
-    if len(password) < 8:
+    if not isinstance(password, str) or len(password) < 8:
         raise ValueError("Password must contain at least 8 characters.")
+
+    if len(password) > 128:
+        raise ValueError("Password cannot exceed 128 characters.")
 
     if selected_mode not in ("player", "developer"):
         raise ValueError("Invalid account type.")
@@ -127,6 +142,223 @@ def validate_registration(username, email, password, selected_mode):
     return username, email
 
 
+def validate_organization_details(organization_name, organization_email):
+    """Validate and normalize organization information."""
+
+    organization_name = (organization_name or "").strip()
+    organization_email = (organization_email or "").strip().lower()
+
+    if not organization_name:
+        raise ValueError("Organization name is required.")
+
+    if len(organization_name) > 255:
+        raise ValueError("Organization name cannot exceed 255 characters.")
+
+    if not organization_email:
+        raise ValueError("Organization email is required.")
+
+    if len(organization_email) > 255 or not re.fullmatch(
+        r"[^@\s]+@[^@\s]+\.[^@\s]+",
+        organization_email,
+    ):
+        raise ValueError("Please provide a valid organization email.")
+
+    return organization_name, organization_email
+
+
+# ============================================================
+# DEVELOPER ACCESS REQUESTS
+# ============================================================
+
+def submit_developer_access_request(
+    cursor,
+    user_id,
+    organization_name,
+    organization_email,
+):
+    """
+    Submit a developer access request for an existing user.
+
+    If the organization exists:
+        - Create a pending membership.
+        - Reopen a rejected or removed membership.
+        - Preserve an existing pending membership.
+
+    If the organization does not exist:
+        - Create a pending organization-creation request.
+        - Preserve an existing pending request for the same user
+          and organization.
+
+    This function does not grant developer access.
+    """
+
+    organization_name, organization_email = (
+        validate_organization_details(
+            organization_name,
+            organization_email,
+        )
+    )
+
+    # --------------------------------------------------------
+    # Check whether the organization already exists.
+    # --------------------------------------------------------
+
+    cursor.execute(
+        """
+        SELECT organization_id, organization_name
+        FROM organizations
+        WHERE LOWER(TRIM(organization_name)) = LOWER(%s)
+        LIMIT 1
+        """,
+        (organization_name,),
+    )
+
+    organization = cursor.fetchone()
+
+    if organization:
+        organization_id = organization[0]
+        existing_organization_name = organization[1]
+
+        # ----------------------------------------------------
+        # Check for an existing membership.
+        # ----------------------------------------------------
+
+        cursor.execute(
+            """
+            SELECT affiliation_status
+            FROM organization_memberships
+            WHERE organization_id = %s
+                AND user_id = %s
+            LIMIT 1
+            """,
+            (organization_id, user_id),
+        )
+
+        existing_membership = cursor.fetchone()
+
+        if existing_membership:
+            membership_status = existing_membership[0]
+
+            if membership_status == "verified":
+                raise ValueError(
+                    "You already have verified membership "
+                    "in this organization."
+                )
+
+            if membership_status == "pending":
+                return {
+                    "request_type": "membership",
+                    "request_status": "pending",
+                    "organization_id": organization_id,
+                    "organization_name": existing_organization_name,
+                }
+
+            # A rejected or removed membership can be requested again.
+            cursor.execute(
+                """
+                UPDATE organization_memberships
+                SET
+                    organization_email = %s,
+                    membership_role = 'member',
+                    affiliation_status = 'pending',
+                    requested_at = UTC_TIMESTAMP(),
+                    reviewed_at = NULL,
+                    reviewed_by = NULL,
+                    email_verified_at = NULL,
+                    removed_at = NULL
+                WHERE organization_id = %s
+                    AND user_id = %s
+                """,
+                (
+                    organization_email,
+                    organization_id,
+                    user_id,
+                ),
+            )
+
+        else:
+            cursor.execute(
+                """
+                INSERT INTO organization_memberships (
+                    organization_id,
+                    user_id,
+                    organization_email,
+                    membership_role,
+                    affiliation_status
+                )
+                VALUES (%s, %s, %s, 'member', 'pending')
+                """,
+                (
+                    organization_id,
+                    user_id,
+                    organization_email,
+                ),
+            )
+
+        return {
+            "request_type": "membership",
+            "request_status": "pending",
+            "organization_id": organization_id,
+            "organization_name": existing_organization_name,
+        }
+
+    # --------------------------------------------------------
+    # Organization does not exist.
+    # Create an organization-creation request.
+    # --------------------------------------------------------
+
+    cursor.execute(
+        """
+        SELECT request_id
+        FROM organization_creation_requests
+        WHERE user_id = %s
+            AND LOWER(TRIM(organization_name)) = LOWER(%s)
+            AND request_status = 'pending'
+        LIMIT 1
+        """,
+        (user_id, organization_name),
+    )
+
+    existing_request = cursor.fetchone()
+
+    if existing_request:
+        return {
+            "request_type": "organization_creation",
+            "request_status": "pending",
+            "request_id": existing_request[0],
+            "organization_name": organization_name,
+        }
+
+    cursor.execute(
+        """
+        INSERT INTO organization_creation_requests (
+            user_id,
+            organization_name,
+            organization_email,
+            request_status
+        )
+        VALUES (%s, %s, %s, 'pending')
+        """,
+        (
+            user_id,
+            organization_name,
+            organization_email,
+        ),
+    )
+
+    request_id = cursor.lastrowid
+
+    return {
+        "request_type": "organization_creation",
+        "request_status": "pending",
+        "request_id": request_id,
+        "organization_name": organization_name,
+    }
+
+
+# ============================================================
+# REGISTRATION
+# ============================================================
 
 def register_user(
     username,
@@ -137,11 +369,16 @@ def register_user(
     organization_email=None,
 ):
     """
-    Create a user and assign their roles in one transaction.
+    Create a user and assign their initial roles in one transaction.
 
     Every account receives the player role.
-    Developer applicants receive a pending organization membership.
-    Developer access is granted only after admin approval.
+
+    Developer applicants:
+        - Existing organization: pending membership request.
+        - New organization: pending organization-creation request.
+
+    Developer access is granted only after approval and a
+    verified organization membership.
     """
 
     username, email = validate_registration(
@@ -152,17 +389,12 @@ def register_user(
     )
 
     if selected_mode == "developer":
-        organization_name = (organization_name or "").strip()
-        organization_email = (organization_email or "").strip().lower()
-
-        if not organization_name or not organization_email:
-            raise ValueError(
-                "Organization name and organization email are required "
-                "for developer registration."
+        organization_name, organization_email = (
+            validate_organization_details(
+                organization_name,
+                organization_email,
             )
-
-        if "@" not in organization_email or "." not in organization_email.split("@")[-1]:
-            raise ValueError("Please provide a valid organization email.")
+        )
 
     hashed_password = password_hasher.hash(password)
 
@@ -189,68 +421,37 @@ def register_user(
         user_id = cursor.lastrowid
 
         # Every account receives the player role.
-        roles = ["player"]
-
         cursor.execute(
             """
             INSERT INTO user_roles (user_id, role)
-            VALUES (%s, %s)
+            VALUES (%s, 'player')
             """,
-            (user_id, "player"),
+            (user_id,),
         )
-
-        if selected_mode == "developer":
-            # Only allow registration with an existing organization.
-            cursor.execute(
-                """
-                SELECT organization_id
-                FROM organizations
-                WHERE LOWER(organization_name) = LOWER(%s)
-                LIMIT 1
-                """,
-                (organization_name,),
-            )
-
-            organization = cursor.fetchone()
-
-            if not organization:
-                raise ValueError(
-                    "That organization does not exist. "
-                    "Please check the organization name."
-                )
-
-            organization_id = organization[0]
-            # Create a pending membership for admin review.
-            cursor.execute(
-                """
-                INSERT INTO organization_memberships (
-                    organization_id,
-                    user_id,
-                    organization_email,
-                    membership_role,
-                    affiliation_status
-                )
-                VALUES (%s, %s, %s, 'member', 'pending')
-                """,
-                (
-                    organization_id,
-                    user_id,
-                    organization_email,
-                ),
-            )
-
-        connection.commit()
 
         result = {
             "user_id": user_id,
             "username": username,
             "email": email,
-            "roles": roles,
+            "roles": ["player"],
         }
 
         if selected_mode == "developer":
-            result["membership_status"] = "pending"
-            result["organization_name"] = organization_name
+            request = submit_developer_access_request(
+                cursor,
+                user_id,
+                organization_name,
+                organization_email,
+            )
+
+            result.update(request)
+
+            if request["request_type"] == "membership":
+                result["membership_status"] = "pending"
+            else:
+                result["organization_request_status"] = "pending"
+
+        connection.commit()
 
         return result
 
@@ -288,6 +489,123 @@ def register_user(
 
 
 # ============================================================
+# EXISTING PLAYER DEVELOPER UPGRADE
+# ============================================================
+
+def upgrade_player_to_developer(
+    user_id,
+    organization_name,
+    organization_email,
+):
+    """
+    Submit a developer access request for an existing player.
+
+    Does not create another user account.
+
+    The existing player role is preserved.
+    Developer access is granted only after organization approval.
+    """
+
+    if not user_id:
+        raise ValueError("A valid user account is required.")
+
+    organization_name, organization_email = (
+        validate_organization_details(
+            organization_name,
+            organization_email,
+        )
+    )
+
+    connection = None
+    cursor = None
+
+    try:
+        connection = importer.connect_database(use_database=True)
+        cursor = connection.cursor()
+
+        # Confirm that the existing account is valid.
+        cursor.execute(
+            """
+            SELECT user_id
+            FROM users
+            WHERE user_id = %s
+            LIMIT 1
+            """,
+            (user_id,),
+        )
+
+        user = cursor.fetchone()
+
+        if not user:
+            raise ValueError("User account not found.")
+
+        # Preserve or restore the player's base role.
+        cursor.execute(
+            """
+            INSERT IGNORE INTO user_roles (user_id, role)
+            VALUES (%s, 'player')
+            """,
+            (user_id,),
+        )
+
+        request = submit_developer_access_request(
+            cursor,
+            user_id,
+            organization_name,
+            organization_email,
+        )
+
+        connection.commit()
+
+        result = {
+            "user_id": user_id,
+            "roles": ["player"],
+        }
+
+        result.update(request)
+
+        if request["request_type"] == "membership":
+            result["membership_status"] = "pending"
+        else:
+            result["organization_request_status"] = "pending"
+
+        return result
+
+    except ValueError:
+        if connection:
+            connection.rollback()
+        raise
+
+    except IntegrityError as error:
+        if connection:
+            connection.rollback()
+
+        logger.exception(
+            "Database constraint error during developer upgrade."
+        )
+
+        raise ValueError(
+            "A developer access request could not be created."
+        ) from error
+
+    except MySQLError:
+        if connection:
+            connection.rollback()
+
+        logger.exception(
+            "Database error during developer account upgrade."
+        )
+        raise
+
+    finally:
+        if cursor:
+            cursor.close()
+
+        if connection:
+            connection.close()
+
+
+# ============================================================
 # LOGIN
 # ============================================================
 
@@ -295,7 +613,7 @@ def login_user(email, password):
     """
     Authenticate a user using their email and password.
 
-    Returns user information and assigned roles
+    Returns user information and effective roles
     when the credentials are valid.
     """
 
@@ -337,10 +655,7 @@ def login_user(email, password):
         if not password_valid:
             raise ValueError("Invalid email or password.")
 
-        roles = get_effective_roles(
-                cursor,
-                user["user_id"],
-    )
+        roles = get_effective_roles(cursor, user["user_id"])
 
         return {
             "user_id": user["user_id"],
@@ -437,7 +752,7 @@ def validate_session(token):
     Validate a session token.
 
     Rejects missing, expired, and revoked sessions.
-    Returns the authenticated user's information and roles.
+    Returns authenticated user information and effective roles.
     """
 
     if not token:
@@ -484,10 +799,7 @@ def validate_session(token):
             (session["session_id"],),
         )
 
-        roles = get_effective_roles(
-                    cursor,
-                    session["user_id"],
-                )
+        roles = get_effective_roles(cursor, session["user_id"])
 
         connection.commit()
 
@@ -606,12 +918,16 @@ def get_active_sessions(user_id, current_token=None):
         return [
             {
                 "session_id": session["session_id"],
-                "expires_at": session["expires_at"].isoformat()
-                if session["expires_at"]
-                else None,
-                "last_seen_at": session["last_seen_at"].isoformat()
-                if session["last_seen_at"]
-                else None,
+                "expires_at": (
+                    session["expires_at"].isoformat()
+                    if session["expires_at"]
+                    else None
+                ),
+                "last_seen_at": (
+                    session["last_seen_at"].isoformat()
+                    if session["last_seen_at"]
+                    else None
+                ),
                 "is_current": (
                     session["token_hash"] == current_token_hash
                     if current_token_hash
@@ -967,9 +1283,6 @@ def reset_user_password(token, new_password):
 # STEAM ACCOUNT LINKING STATE
 # ============================================================
 
-STEAM_LINK_STATE_DURATION_MINUTES = 10
-
-
 def create_steam_link_state(user_id, session_token):
     """
     Create a short-lived Steam linking state.
@@ -1240,6 +1553,7 @@ def get_steam_account(user_id):
 
 def get_user_by_steam_id(steam_id):
     """Find the GameScope user linked to a verified Steam account."""
+
     if not re.fullmatch(r"[0-9]{17}", str(steam_id or "")):
         return None
 
@@ -1260,7 +1574,9 @@ def get_user_by_steam_id(steam_id):
             """,
             (str(steam_id),),
         )
+
         user = cursor.fetchone()
+
         if not user:
             return None
 
@@ -1278,6 +1594,7 @@ def get_user_by_steam_id(steam_id):
     finally:
         if cursor:
             cursor.close()
+
         if connection:
             connection.close()
 
@@ -1351,12 +1668,20 @@ def unlink_steam_account(user_id):
         if connection:
             connection.close()
 
+
+# ============================================================
+# ACCOUNT DELETION
+# ============================================================
+
 def delete_user_account(user_id, password):
     """
     Delete a GameScope user account.
 
     This operation:
     - Validates the user's password.
+    - Prevents deletion when the user is the only
+      verified administrator of an organization.
+    - Prevents deletion when the user created organizations.
     - Revokes all sessions.
     - Deletes the user record and related data.
     """
@@ -1389,7 +1714,10 @@ def delete_user_account(user_id, password):
         try:
             password_valid = (
                 user is not None
-                and password_hasher.verify(password, user["password_hash"])
+                and password_hasher.verify(
+                    password,
+                    user["password_hash"],
+                )
             )
         except Exception:
             password_valid = False
@@ -1421,6 +1749,7 @@ def delete_user_account(user_id, password):
             """,
             (user_id,),
         )
+
         organization_ids = [
             row["organization_id"]
             for row in cursor.fetchall()
@@ -1436,6 +1765,7 @@ def delete_user_account(user_id, password):
                 """,
                 (organization_id,),
             )
+
             if cursor.fetchone() is None:
                 continue
 
@@ -1451,11 +1781,16 @@ def delete_user_account(user_id, password):
                 """,
                 (organization_id,),
             )
+
             active_admin_ids = {
                 row["user_id"]
                 for row in cursor.fetchall()
             }
-            if user_id in active_admin_ids and len(active_admin_ids) <= 1:
+
+            if (
+                user_id in active_admin_ids
+                and len(active_admin_ids) <= 1
+            ):
                 raise ValueError(
                     "Appoint another organization administrator before "
                     "deleting this account."

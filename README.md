@@ -98,6 +98,24 @@ The pipeline scripts still work from the command line, one step at a time, passi
 2. `python filter_reviews.py` writes `steam_reviews_filtered_<appid>.csv`
 3. `python csv_to_mysql_.py` imports the filtered CSV into MySQL
 
+## Organization admin interfaces
+
+GameScope platform admins can open **Admin → Organizations** in the website to
+appoint the first administrator for an organization. The control checks that
+there is no active organization admin and accepts the target account's numeric
+user ID.
+
+Users with a verified organization-admin membership see a separate
+**Organization Admin** page in the navigation. There they can choose an
+organization they administer, review membership requests, and manage its
+verified members and organization-admin roles. The backend remains authoritative
+for organization scope, promotion limits, and last-admin protections.
+
+Organization admins should manage only their own organization's members and
+requests. If no active admin can act, or an account deletion would remove the
+last active admin, a GameScope platform admin must appoint another admin first.
+Self-service admin claims are not supported.
+
 
 
 # GameScope Database Security Setup

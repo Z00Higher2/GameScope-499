@@ -42,6 +42,7 @@ interface AdminOrganizationsProps {
   onSteamConnect: () => void;
   onSteamDisconnect: () => void;
   isAdmin?: boolean;
+  isOrganizationAdmin?: boolean;
 }
 
 const dateFormatter = new Intl.DateTimeFormat(undefined, {
@@ -72,6 +73,7 @@ function AdminOrganizations({
   isLoggedIn = false,
   accountEmail = "",
   isAdmin = false,
+  isOrganizationAdmin = false,
 }: AdminOrganizationsProps) {
   const [organizations, setOrganizations] = useState<
     AdminOrganization[]
@@ -403,6 +405,7 @@ function AdminOrganizations({
         isLoggedIn={isLoggedIn}
         accountEmail={accountEmail}
         isAdmin={isAdmin}
+        isOrganizationAdmin={isOrganizationAdmin}
       />
 
       <main className="admin-organizations-main">
