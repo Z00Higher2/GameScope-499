@@ -148,14 +148,15 @@ app.add_middleware(
 # Helpers
 # ==========================================
 def database_error(error):
-    logger.error(
-        "Database operation failed: %s",
+    logger.exception(
+        "Database operation failed: %s: %s",
         type(error).__name__,
+        error,
     )
     return HTTPException(
         status_code=503,
         detail="The database is temporarily unavailable.",
-    )
+)
 def get_fallback_capsule(app_id):
     return f"{STEAM_IMAGE_BASE}/{app_id}/capsule_sm_120.jpg"
 def get_fallback_header(app_id):

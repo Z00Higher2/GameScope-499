@@ -275,7 +275,7 @@ def ensure_schema():
             cursor.execute(
                 """
                 UPDATE organization_memberships
-                SET requested_at = COALESCE(requested_at, joined_at)
+                SET requested_at = CURRENT_TIMESTAMP
                 WHERE requested_at IS NULL
                 """
             )
