@@ -592,9 +592,9 @@ function Reviews({
             <div className="rv-stats rv-stats-secondary">
               {[
                 {
-                  label: "Player signal",
+                  label: "Recommendation rate",
                   value: positivePercentage,
-                  note: "Positive recommendation share",
+                  note: "Recommended by players",
                   info: "The percentage of analyzed Steam reviews that recommend the game, based on Steam's voted_up value. This measures recommendation share, not sentiment analysis of the written review text.",
                 },
                 {
