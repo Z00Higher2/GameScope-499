@@ -3904,6 +3904,11 @@ def get_imported_steam_library(
         )
         stored_games = cursor.fetchall()
 
+        tags_by_app_id = load_game_tags_by_app_ids(
+            cursor,
+            [row["app_id"] for row in stored_games],
+        )
+
     except MySQLError as error:
         raise database_error(error) from error
 

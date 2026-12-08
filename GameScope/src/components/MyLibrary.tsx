@@ -4,6 +4,7 @@ import Navbar from "./Navbar";
 import type { Page, Mode } from "../type";
 import { getImportedSteamLibrary } from "../api";
 import type { SteamLibraryGame } from "../api";
+import { TagChips } from "./GameTags";
 import "./MyLibrary.css";
 
 interface MyLibraryProps {
@@ -640,7 +641,9 @@ function MyLibrary({
                               </span>
                             </div>
 
-                           <button
+                            <TagChips tags={game.tags} />
+
+                            <button
                               type="button"
                               className="library-analyze-button"
                               onClick={() =>

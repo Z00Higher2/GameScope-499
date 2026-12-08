@@ -1,0 +1,59 @@
+.game-tags-section {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin: 18px 0;
+}
+
+.game-tags-heading {
+  color: #77798f;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+
+.game-tags-message {
+  margin: 0;
+  color: #77798f;
+  font-size: 12px;
+}
+
+.game-tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.game-tag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 25px;
+  padding: 4px 9px;
+  border: 1px solid rgba(112, 101, 238, 0.26);
+  border-radius: 999px;
+  background: rgba(112, 101, 238, 0.08);
+  color: #5950be;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.game-tags-section .game-tags-message[role="alert"] {
+  color: #c2414b;
+}
+
+.dark-mode .game-tags-heading,
+.dark-mode .game-tags-message {
+  color: #a1a1aa;
+}
+
+.dark-mode .game-tag {
+  border-color: rgba(175, 169, 236, 0.3);
+  background: rgba(175, 169, 236, 0.12);
+  color: #cecbf6;
+}
+
+.my-library .game-tag-list {
+  margin: 14px 0;
+}

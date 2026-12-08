@@ -11,6 +11,7 @@ import type { GameDetails, GameAnalysis } from "../api";
 import { getSteamImageSources } from "../steamImages";
 import Navbar from "./Navbar";
 import ReviewHero from "./ReviewHero";
+import GameTags from "./GameTags";
 import type { SearchGame } from "./ReviewHero";
 import type { Page, Mode } from "../type";
 import { loadPreferences } from "../preferences";
@@ -241,6 +242,8 @@ function AnalysisResults({
 
         <span className="player-demo-tag">ANALYSIS COMPLETE</span>
       </div>
+
+      <GameTags appId={analysis.game.appId} />
 
       <div className="player-analysis-stats">
         <article className="player-analysis-stat">
@@ -506,6 +509,7 @@ function PlayerHome({
   const [analysisLoading, setAnalysisLoading] = useState(false);
   const [analysisError, setAnalysisError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
 
   const searchRequestId = useRef(0);
   const analysisRequestId = useRef(0);
@@ -521,8 +525,8 @@ function PlayerHome({
     const query = searchValue.trim();
 
     if (
-      query.length < 2 ||
-      /^\d+$/.test(query) ||
+      (query.length < 2 && selectedTags.length === 0) ||
+      (/^\d+$/.test(query) && selectedTags.length === 0) ||
       selectedGame !== null
     ) {
       searchRequestId.current += 1;
@@ -540,7 +544,7 @@ function PlayerHome({
       setSearchError("");
 
       try {
-        const games = await searchGames(query, controller.signal);
+        const games = await searchGames(query, controller.signal, selectedTags);
 
         if (
           !controller.signal.aborted &&
@@ -570,7 +574,7 @@ function PlayerHome({
       window.clearTimeout(timeoutId);
       controller.abort();
     };
-  }, [searchValue, selectedGame]);
+  }, [searchValue, selectedGame, selectedTags]);
 
   // Fetch store details only; never trigger review analysis here.
   useEffect(() => {
@@ -824,6 +828,8 @@ function PlayerHome({
           searchError ||
           (searchLoading
             ? "Searching Steam..."
+            : selectedTags.length > 0 && !searchValue.trim()
+              ? "Searching games with the selected tags..."
             : notReleased
               ? "Waiting for this game to be reviewed... It isn't out on Steam yet."
               : earlyAccess
@@ -845,6 +851,8 @@ function PlayerHome({
           { label: "COMPARE GAMES", onClick: () => setCurrentPage("compare") },
         ]}
         hiddenAppIds={ownedAppIds}
+        selectedTags={selectedTags}
+        onSelectedTagsChange={setSelectedTags}
       />
 
       {/* SELECTED GAME DETAILS */}

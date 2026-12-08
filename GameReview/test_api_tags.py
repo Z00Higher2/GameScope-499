@@ -171,3 +171,55 @@ def test_available_tags_and_game_tags_are_deduplicated():
     assert available.json() == {"tags": ["Action", "RPG"]}
     assert game_tags.status_code == 200
     assert game_tags.json() == {"appId": "440", "tags": ["Action"]}
+
+
+def test_imported_steam_library_includes_game_tags():
+    class ImportedLibraryCursor:
+        def __init__(self):
+            self.query = ""
+
+        def execute(self, query, params=()):
+            self.query = query
+
+        def fetchall(self):
+            if "FROM steam_library_games" in self.query:
+                return [
+                    {
+                        "app_id": 440,
+                        "game_name": "Team Fortress 2",
+                        "playtime_minutes": 120,
+                        "last_played": None,
+                        "image_url": None,
+                    }
+                ]
+            return [
+                {"app_id": 440, "tag_name": "Action"},
+                {"app_id": 440, "tag_name": "RPG"},
+            ]
+
+        def close(self):
+            pass
+
+    class ImportedLibraryConnection:
+        def __init__(self):
+            self.fake_cursor = ImportedLibraryCursor()
+
+        def cursor(self, dictionary=False):
+            return self.fake_cursor
+
+        def is_connected(self):
+            return True
+
+        def close(self):
+            pass
+
+    with patch(
+        "api.auth.get_steam_account",
+        return_value={"steam_id": "76561198000000000"},
+    ), patch(
+        "api.importer.connect_database",
+        return_value=ImportedLibraryConnection(),
+    ):
+        response = api.get_imported_steam_library({"user_id": 7})
+
+    assert response["games"][0]["tags"] == ["Action", "RPG"]

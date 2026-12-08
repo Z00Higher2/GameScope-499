@@ -567,7 +567,7 @@ function Reviews({
                 ["Player signal", positivePercentage, "Positive sentiment"],
                 ["High quality", highQualityPercentage, "Actionable reviews"],
                 ["Detailed feedback", detailedPercentage, "Specific issue context"],
-                ["Community signal", reliablePercentage, "Reliable feedback"],
+                ["Qualified reviews", reliablePercentage, "Reliable feedback"],
               ].map(([label, value, note]) => (
                 <div className="rv-stat" key={label}>
                   <span>{label}</span>

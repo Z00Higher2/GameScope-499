@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 
 import Navbar from "./Navbar";
 import ReviewHero from "./ReviewHero";
+import GameTags from "./GameTags";
 import { analyzeGame, recordSearch, searchGames } from "../api";
 import type { GameAnalysis, GameSearchResult } from "../api";
 import type { Page, Mode } from "../type";
@@ -112,6 +113,7 @@ function Dashboard({
 
   // One box for both a game name and a Steam App ID
   const [gameSearch, setGameSearch] = useState("");
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [selectedGame, setSelectedGame] =
     useState<GameSearchResult | null>(null);
 
@@ -140,7 +142,7 @@ function Dashboard({
   useEffect(() => {
     const query = gameSearch.trim();
 
-    if (!query || selectedGame || typedAppId) {
+    if ((!query && selectedTags.length === 0) || selectedGame || typedAppId) {
       setGameSearchResults([]);
       setSearchError("");
       setSearching(false);
@@ -151,12 +153,14 @@ function Dashboard({
 
     const timer = window.setTimeout(() => {
       setSearching(true);
-      searchGames(query, controller.signal)
+      searchGames(query, controller.signal, selectedTags)
         .then((results) => {
           setGameSearchResults(results);
           setSearchError(
             results.length === 0
-              ? "No Steam games found. Try another name or enter the App ID."
+              ? selectedTags.length > 0
+                ? "No Steam games found with those tags. Try another tag or game name."
+                : "No Steam games found. Try another name or enter the App ID."
               : ""
           );
         })
@@ -177,7 +181,7 @@ function Dashboard({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [gameSearch, selectedGame, typedAppId]);
+  }, [gameSearch, selectedGame, selectedTags, typedAppId]);
 
   // ==================================================
   // ANALYZED GAME
@@ -339,6 +343,8 @@ function Dashboard({
         buttonLabel={loading ? "ANALYZING..." : "ANALYZE GAME"}
         buttonDisabled={loading || !gameSearch.trim()}
         links={[]}
+        selectedTags={selectedTags}
+        onSelectedTagsChange={setSelectedTags}
       />
 
       {(loading || showDeveloperResults) && (
@@ -389,6 +395,8 @@ function Dashboard({
                 Re-analyze
               </button>
             </section>
+
+            <GameTags appId={analyzedAppId} />
 
             {/* STATS */}
 

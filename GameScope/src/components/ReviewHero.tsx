@@ -1,5 +1,10 @@
-import { useEffect, useState } from "react";
-import { getSteamStanding, getTrending, recordSearch } from "../api";
+import { useEffect, useRef, useState } from "react";
+import {
+  getAvailableTags,
+  getSteamStanding,
+  getTrending,
+  recordSearch,
+} from "../api";
 import { getSteamImageSources, getSteamPortraitSources } from "../steamImages";
 import type { Mode } from "../type";
 import "./ReviewHero.css";
@@ -14,6 +19,7 @@ export interface SearchGame {
   name: string;
   appId: string;
   image?: string | null;
+  tags?: string[];
 }
 
 interface CardGame {
@@ -136,7 +142,16 @@ function ResultRow({
     >
       <span className="ph-result-main">
         <ResultThumb game={game} />
-        <span className="ph-result-name">{game.name}</span>
+        <span className="ph-result-copy">
+          <span className="ph-result-name">{game.name}</span>
+          {game.tags && game.tags.length > 0 && (
+            <span className="ph-result-tags">
+              {game.tags.map((tag) => (
+                <span className="ph-result-tag" key={tag}>{tag}</span>
+              ))}
+            </span>
+          )}
+        </span>
       </span>
 
       <span className="ph-result-details">
@@ -251,6 +266,8 @@ interface ReviewHeroProps {
   links: { label: string; onClick: () => void }[];
   // App IDs to leave off the trending cards (Settings > Hide games I already own)
   hiddenAppIds?: string[];
+  selectedTags: string[];
+  onSelectedTagsChange: (tags: string[]) => void;
 }
 
 function ReviewHero({
@@ -267,18 +284,55 @@ function ReviewHero({
   buttonDisabled = false,
   links,
   hiddenAppIds = [],
+  selectedTags,
+  onSelectedTagsChange,
 }: ReviewHeroProps) {
   const [activeResult, setActiveResult] = useState(-1);
-  const [dismissed, setDismissed] = useState(false);
+  const [dismissed, setDismissed] = useState(true);
+  const searchFormRef = useRef<HTMLFormElement>(null);
   const [cards, setCards] = useState<CardGame[]>(() =>
     rankCards([], false, hiddenAppIds)
   );
+  const [availableTags, setAvailableTags] = useState<string[]>([]);
+  const [tagLoadError, setTagLoadError] = useState("");
   const hiddenKey = hiddenAppIds.join(",");
 
   useEffect(() => {
+    const controller = new AbortController();
+    getAvailableTags(controller.signal)
+      .then(({ tags }) => {
+        setAvailableTags(tags);
+        setTagLoadError("");
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          setTagLoadError(
+            error instanceof Error ? error.message : "Unable to load game tags."
+          );
+        }
+      });
+
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
     setActiveResult(-1);
-    setDismissed(false);
   }, [results]);
+
+  useEffect(() => {
+    const dismissOnOutsideClick = (event: PointerEvent) => {
+      if (
+        event.target instanceof Node &&
+        searchFormRef.current &&
+        !searchFormRef.current.contains(event.target)
+      ) {
+        setDismissed(true);
+      }
+    };
+
+    document.addEventListener("pointerdown", dismissOnOutsideClick);
+    return () => document.removeEventListener("pointerdown", dismissOnOutsideClick);
+  }, []);
 
   // The most-searched game takes the middle card; reloads after each search.
   // With games to skip, fetch extra so the three cards stay full.
@@ -361,6 +415,7 @@ function ReviewHero({
           <p className="ph-subtitle">REVIEW TRACKER</p>
 
           <form
+            ref={searchFormRef}
             className="ph-search"
             onSubmit={(event) => {
               event.preventDefault();
@@ -375,7 +430,11 @@ function ReviewHero({
 
               <input
                 value={searchValue}
-                onChange={(event) => onSearchChange(event.target.value)}
+                onChange={(event) => {
+                  setDismissed(false);
+                  onSearchChange(event.target.value);
+                }}
+                onFocus={() => setDismissed(false)}
                 onKeyDown={handleKeys}
                 placeholder="SEARCH A GAME..."
                 aria-label="Search a Steam game or enter its App ID"
@@ -422,6 +481,62 @@ function ReviewHero({
               </div>
             )}
           </form>
+
+          <div
+            className="ph-tag-search"
+            onFocusCapture={() => setDismissed(true)}
+          >
+            <label htmlFor="ph-tag-filter">Filter games by tag</label>
+            <select
+              id="ph-tag-filter"
+              value=""
+              disabled={availableTags.length === 0}
+              onChange={(event) => {
+                const tag = event.target.value;
+                if (tag && !selectedTags.includes(tag)) {
+                  onSelectedTagsChange([...selectedTags, tag]);
+                }
+              }}
+            >
+              <option value="">
+                {availableTags.length ? "Add a tag..." : "Tags unavailable"}
+              </option>
+              {availableTags
+                .filter((tag) => !selectedTags.includes(tag))
+                .map((tag) => (
+                  <option value={tag} key={tag}>{tag}</option>
+                ))}
+            </select>
+            {selectedTags.length > 0 && (
+              <div className="ph-selected-tags" aria-label="Selected tags">
+                {selectedTags.map((tag) => (
+                  <button
+                    type="button"
+                    className="ph-selected-tag"
+                    key={tag}
+                    onClick={() =>
+                      onSelectedTagsChange(
+                        selectedTags.filter((selected) => selected !== tag)
+                      )
+                    }
+                    aria-label={`Remove ${tag} tag filter`}
+                  >
+                    {tag}<span aria-hidden="true"> ×</span>
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  className="ph-clear-tags"
+                  onClick={() => onSelectedTagsChange([])}
+                >
+                  Clear tags
+                </button>
+              </div>
+            )}
+            {tagLoadError && (
+              <span className="ph-tag-error" role="status">{tagLoadError}</span>
+            )}
+          </div>
 
           <p className="ph-status" aria-live="polite">
             {statusIsError ? (
