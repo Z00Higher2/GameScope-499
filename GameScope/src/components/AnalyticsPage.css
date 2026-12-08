@@ -213,6 +213,88 @@
   font-size: 17px;
   font-weight: 700;
 }
+/* ---------- Analytics information tooltips ---------- */
+
+.an-card-head h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.an-info {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  cursor: help;
+  outline: none;
+}
+
+.an-info-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--an-accent-bright);
+  border-radius: 50%;
+  color: var(--an-accent-bright);
+  font-family: Arial, sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.an-info-tooltip {
+  position: absolute;
+  z-index: 30;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  width: 280px;
+  max-width: min(280px, 75vw);
+  padding: 11px 13px;
+  border: 1px solid var(--an-line);
+  border-radius: 8px;
+  background: var(--an-card);
+  color: var(--an-text);
+  font-family: Arial, sans-serif;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.55;
+  text-align: left;
+  white-space: normal;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translate(-50%, 5px);
+  transition:
+    opacity 0.15s ease,
+    transform 0.15s ease,
+    visibility 0.15s ease;
+}
+
+.an-info:hover .an-info-tooltip,
+.an-info:focus .an-info-tooltip {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+}
+
+.an-info:hover .an-info-icon,
+.an-info:focus .an-info-icon {
+  background: var(--an-accent-bright);
+  color: #111;
+}
+
+.an-info:focus-visible .an-info-icon {
+  outline: 2px solid var(--an-accent-bright);
+  outline-offset: 3px;
+}
 
 .an-kpis {
   display: grid;

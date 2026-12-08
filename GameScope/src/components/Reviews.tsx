@@ -148,6 +148,28 @@ function ThumbIcon({ up }: { up: boolean }) {
   );
 }
 
+function InfoTip({
+  label,
+  text,
+}: {
+  label: string;
+  text: string;
+}) {
+  return (
+    <span
+      className="rv-info"
+      tabIndex={0}
+      role="img"
+      aria-label={`${label}: ${text}`}
+    >
+      <span className="rv-info-icon" aria-hidden="true">i</span>
+      <span className="rv-info-tooltip" role="tooltip">
+        {text}
+      </span>
+    </span>
+  );
+}
+
 function Reviews({
   darkMode,
   setDarkMode,
@@ -546,8 +568,13 @@ function Reviews({
               </div>
 
               <div className="rv-stat">
-                <span>Quality score</span>
-                <strong>{qualityScore}</strong>
+              <span className="rv-stat-label">
+                Quality score
+                <InfoTip
+                  label="Overall Quality"
+                  text="The average of individual review quality scores on a scale of 0–100."
+                />
+              </span>                <strong>{qualityScore}</strong>
                 <small>Overall signal</small>
                 <div
                   className="rv-bar"
@@ -564,15 +591,38 @@ function Reviews({
 
             <div className="rv-stats rv-stats-secondary">
               {[
-                ["Player signal", positivePercentage, "Positive sentiment"],
-                ["High quality", highQualityPercentage, "Actionable reviews"],
-                ["Detailed feedback", detailedPercentage, "Specific issue context"],
-                ["Qualified reviews", reliablePercentage, "Reliable feedback"],
-              ].map(([label, value, note]) => (
-                <div className="rv-stat" key={label}>
-                  <span>{label}</span>
-                  <strong>{value}%</strong>
-                  <small>{note}</small>
+                {
+                  label: "Player signal",
+                  value: positivePercentage,
+                  note: "Positive recommendation share",
+                  info: "The percentage of analyzed Steam reviews that recommend the game, based on Steam's voted_up value. This measures recommendation share, not sentiment analysis of the written review text.",
+                },
+                {
+                  label: "High quality",
+                  value: highQualityPercentage,
+                  note: "Quality score of 65 or higher",
+                  info: "The percentage of reviews with a GameScope quality score of 65 or higher. The score is a heuristic based on helpful votes, playtime when the review was written, review length, and detected topics. It does not guarantee accuracy or usefulness.",
+                },
+                {
+                  label: "Detailed feedback",
+                  value: detailedPercentage,
+                  note: "Long or topic-rich reviews",
+                  info: "The percentage of reviews containing at least 60 words or three detected topics.",
+                },
+                {
+                  label: "Qualified reviews",
+                  value: reliablePercentage,
+                  note: "Quality score of 40 or higher",
+                  info: "The percentage of reviews scoring 40 or higher. This represents moderate-or-better quality, not verification that the review is true or accurate.",
+                },
+              ].map((metric) => (
+                <div className="rv-stat" key={metric.label}>
+                  <span className="rv-stat-label">
+                    {metric.label}
+                    <InfoTip label={metric.label} text={metric.info} />
+                  </span>
+                  <strong>{metric.value}%</strong>
+                  <small>{metric.note}</small>
                 </div>
               ))}
             </div>

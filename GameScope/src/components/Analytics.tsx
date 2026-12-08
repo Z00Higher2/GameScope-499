@@ -94,6 +94,28 @@ function ChartTooltip({
   );
 }
 
+function AnalyticsInfo({
+  label,
+  text,
+}: {
+  label: string;
+  text: string;
+}) {
+  return (
+    <span
+      className="an-info"
+      tabIndex={0}
+      role="img"
+      aria-label={`${label}: ${text}`}
+    >
+      <span className="an-info-icon" aria-hidden="true">i</span>
+      <span className="an-info-tooltip" role="tooltip">
+        {text}
+      </span>
+    </span>
+  );
+}
+
 function Analytics({
   darkMode,
   setDarkMode,
@@ -225,8 +247,13 @@ function Analytics({
         <div className="an-grid">
           <section className="an-card an-wide">
             <div className="an-card-head">
-              <h2>Sentiment over time</h2>
-              <div className="an-legend">
+            <h2>
+              Recommendation trend
+              <AnalyticsInfo
+                label="Recommendation trend"
+                text="Shows Steam Recommended and Not recommended votes over time. This is based on players' vote choices, not sentiment analysis of the review text. Topic praise and complaints are detected separately using review text."
+              />
+            </h2>              <div className="an-legend">
                 <span><i style={{ background: colors.accent }} />Recommended</span>
                 <span><i style={{ background: colors.neutral }} />Not recommended</span>
               </div>
@@ -280,8 +307,14 @@ function Analytics({
 
           <section className="an-card">
             <div className="an-card-head">
-              <h2>Topics</h2>
-              <div className="an-toggle" role="group" aria-label="Topic view">
+                <h2>
+                  Topics
+                  <AnalyticsInfo
+                    label="Topics"
+                    text="Topics are detected using predefined keyword patterns in review text. A topic appears as a complaint when its mention reads negatively, or when it appears in a Not recommended review. Praise and complaints are separate text-based classifications, not confirmed bugs."
+                  />
+                </h2>              
+                <div className="an-toggle" role="group" aria-label="Topic view">
                 <button
                   type="button"
                   className={topicView === "complaints" ? "active" : ""}

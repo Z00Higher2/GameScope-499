@@ -121,16 +121,20 @@ useEffect(() => {
     );
 
       const organizationGames: ManagedGame[] =
-        gamesResponse.games.map((game: OrganizationGame) => ({
-          appId: String(game.app_id),
-          name: game.game_name,
-          image: `https://cdn.akamai.steamstatic.com/steam/apps/${game.app_id}/header.jpg`,
-          addedAt: game.added_at || "",
-          organizationId: game.organization_id,
-          organizationName: game.organization_name,
-          relationship: game.relationship,
-          status: game.relationship_status,
-        }));
+        gamesResponse.games.filter(
+            (game: OrganizationGame) =>
+              game.relationship_status !== "rejected"
+          )
+          .map((game: OrganizationGame) => ({
+            appId: String(game.app_id),
+            name: game.game_name,
+            image: `https://cdn.akamai.steamstatic.com/steam/apps/${game.app_id}/header.jpg`,
+            addedAt: game.added_at || "",
+            organizationId: game.organization_id,
+            organizationName: game.organization_name,
+            relationship: game.relationship,
+            status: game.relationship_status,
+          }));
 
       setGames(organizationGames);
     } catch (error) {

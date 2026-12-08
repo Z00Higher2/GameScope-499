@@ -67,6 +67,27 @@ function getStatusClass(status: IssueStatus): string {
 function plural(count: number, noun: string): string {
   return `${count.toLocaleString()} ${noun}${count === 1 ? "" : "s"}`;
 }
+function IssuesInfo({
+  label,
+  text,
+}: {
+  label: string;
+  text: string;
+}) {
+  return (
+    <span
+      className="issues-info"
+      tabIndex={0}
+      role="img"
+      aria-label={`${label}: ${text}`}
+    >
+      <span className="issues-info-icon" aria-hidden="true">i</span>
+      <span className="issues-info-tooltip" role="tooltip">
+        {text}
+      </span>
+    </span>
+  );
+}
 
 function Issues({
   darkMode,
@@ -478,6 +499,10 @@ function Issues({
                 <div>
                   <span className="issues-card-label">
                     RECURRING COMPLAINTS
+                    <IssuesInfo
+                      label="Topics and issues"
+                      text="Topics are detected using predefined keyword patterns in review text. An issue is an automatically inferred complaint, not a confirmed bug or support ticket. A topic counts as a complaint when its mention reads negatively, or when it appears in a Not recommended review."
+                    />
                   </span>
                   <h2>{plural(issues.length, "issue")}</h2>
                 </div>
@@ -519,11 +544,17 @@ function Issues({
                         </div>
 
                         <div className="issue-row-badges">
-                          <span
-                            className={`priority-badge priority-${issue.priority.toLowerCase()}`}
-                          >
-                            {issue.priority}
-                          </span>
+                         <span className="issue-priority-group">
+                              <span
+                                className={`priority-badge priority-${issue.priority.toLowerCase()}`}
+                              >
+                                {issue.priority}
+                              </span>
+                              <IssuesInfo
+                                label={`${issue.priority} issue priority`}
+                                text="Issue priority is based on the number of complaints and their share of all analyzed reviews. For example, Critical requires at least 5 complaints and 4% of reviews."
+                              />
+                            </span>
 
                           <span
                             className={`status-badge status-${getStatusClass(status)}`}
@@ -562,10 +593,16 @@ function Issues({
                     <h2>{selectedIssue.name}</h2>
                   </div>
 
-                  <span
-                    className={`priority-badge priority-${selectedIssue.priority.toLowerCase()}`}
-                  >
-                    {selectedIssue.priority} priority
+                 <span className="issue-priority-group">
+                    <span
+                      className={`priority-badge priority-${selectedIssue.priority.toLowerCase()}`}
+                    >
+                      {selectedIssue.priority} priority
+                    </span>
+                    <IssuesInfo
+                      label="Issue priority"
+                      text="This priority reflects the complaint count and share of all analyzed reviews. It is different from the High or Medium priority assigned to an individual review."
+                    />
                   </span>
                 </div>
 

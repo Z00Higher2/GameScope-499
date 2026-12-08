@@ -270,6 +270,29 @@ interface ReviewHeroProps {
   onSelectedTagsChange: (tags: string[]) => void;
 }
 
+function HeroInfo({
+  label,
+  text,
+}: {
+  label: string;
+  text: string;
+}) {
+  return (
+    <span
+      className="ph-info"
+      tabIndex={0}
+      role="img"
+      aria-label={`${label}: ${text}`}
+    >
+      <span className="ph-info-icon" aria-hidden="true">i</span>
+      <span className="ph-info-tooltip" role="tooltip">
+        {text}
+      </span>
+    </span>
+  );
+}
+
+
 function ReviewHero({
   mode,
   searchValue,
@@ -413,7 +436,13 @@ function ReviewHero({
         <div className="ph-hero-copy">
           <h1 className="ph-title">GAMESCOPE</h1>
           <p className="ph-subtitle">REVIEW TRACKER</p>
-
+          <div className="ph-section-label">
+            Game Search
+            <HeroInfo
+              label="Game Search"
+              text="Search for a Steam game by its title or enter its Steam App ID directly."
+            />
+          </div>
           <form
             ref={searchFormRef}
             className="ph-search"
@@ -486,7 +515,13 @@ function ReviewHero({
             className="ph-tag-search"
             onFocusCapture={() => setDismissed(true)}
           >
-            <label htmlFor="ph-tag-filter">Filter games by tag</label>
+            <label htmlFor="ph-tag-filter" className="ph-tag-label">
+              Filter games by tag
+              <HeroInfo
+                label="Filter games by tag"
+                text="Select one or more tags to narrow your game search. Selected tags appear below and can be removed individually or cleared together."
+              />
+            </label>
             <select
               id="ph-tag-filter"
               value=""
@@ -558,8 +593,19 @@ function ReviewHero({
             </div>
           )}
         </div>
+        
+
+      <div className="ph-trending-section">
+        <div className="ph-section-label">
+          Trending Games
+          <HeroInfo
+            label="Trending Games"
+            text="These cards show the most-searched games on GameScope. Suggested fallback games appear when there are not enough search records."
+          />
+        </div>
 
         <div className="ph-trending" aria-label="Most searched games">
+
           {displayOrder.map(({ game, rank }) => (
             <TrendingCard
               key={game.appId}
@@ -568,6 +614,7 @@ function ReviewHero({
               onPick={() => onSelect({ appId: game.appId, name: game.name })}
             />
           ))}
+        </div>
         </div>
       </div>
     </section>

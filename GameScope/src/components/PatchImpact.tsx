@@ -71,6 +71,30 @@ function DirectionBadge({ direction }: { direction: PatchChange | "unknown" }) {
   );
 }
 
+function PatchInfo({
+  label,
+  text,
+}: {
+  label: string;
+  text: string;
+}) {
+  return (
+    <span
+      className="issues-info"
+      tabIndex={0}
+      role="img"
+      aria-label={`${label}: ${text}`}
+    >
+      <span className="issues-info-icon" aria-hidden="true">
+        i
+      </span>
+      <span className="issues-info-tooltip" role="tooltip">
+        {text}
+      </span>
+    </span>
+  );
+}
+
 function PatchImpact({ appId, gameName, onOpenIssue }: PatchImpactProps) {
   const [windowDays, setWindowDays] = useState(14);
   const [includeAnnouncements, setIncludeAnnouncements] = useState(false);
@@ -141,7 +165,13 @@ function PatchImpact({ appId, gameName, onOpenIssue }: PatchImpactProps) {
     <section className="issues-card patch-impact">
       <div className="issues-card-header">
         <div>
-          <span className="issues-card-label">PATCH IMPACT</span>
+          <span className="issues-card-label">
+            PATCH IMPACT
+            <PatchInfo
+              label="Patch impact"
+              text="Patch Impact compares player recommendations in reviews written before and after a developer update. It shows an association in timing, not proof that the update caused the change."
+            />
+          </span>
           <h2>Did each update help {gameName}?</h2>
           <p className="issues-section-subtitle">
             Reviews written in the {windowDays} days before each developer
@@ -161,7 +191,13 @@ function PatchImpact({ appId, gameName, onOpenIssue }: PatchImpactProps) {
 
       <div className="issues-filters patch-filters">
         <label className="issues-filter-control">
-          <span>Days on each side</span>
+          <span>
+            Days on each side
+            <PatchInfo
+              label="Comparison window"
+              text="Choose how many days of reviews to examine before and after each update. Each comparison is also limited by neighboring updates so reviews are not attributed to multiple updates."
+            />
+          </span>
           <select
             value={windowDays}
             onChange={(event) => setWindowDays(Number(event.target.value))}
@@ -303,7 +339,13 @@ function PatchImpact({ appId, gameName, onOpenIssue }: PatchImpactProps) {
                     <p className="issue-description">{selected.summary}</p>
 
                     {/* SENTIMENT BEFORE / AFTER */}
-                    <h3 className="issue-focus-heading">Recommend the game</h3>
+                    <h3 className="issue-focus-heading">
+                      Recommend the game
+                      <PatchInfo
+                        label="Recommendation percentage"
+                        text="The percentage of reviews recommending the game during each period. Before and After show the share of positive recommendations, not an overall game rating."
+                      />
+                    </h3>
                     <div className="patch-compare">
                       {(
                         [
@@ -333,6 +375,10 @@ function PatchImpact({ appId, gameName, onOpenIssue }: PatchImpactProps) {
                     {/* TOPIC CHANGES */}
                     <h3 className="issue-focus-heading">
                       Complaints by topic (share of all reviews)
+                      <PatchInfo
+                        label="Topic complaint changes"
+                        text="Shows the percentage of all reviews mentioning each topic as a complaint before and after the update. The change is measured in percentage points. A negative change means complaints became less common."
+                      />
                     </h3>
 
                     {selected.topics && selected.topics.length > 0 ? (
