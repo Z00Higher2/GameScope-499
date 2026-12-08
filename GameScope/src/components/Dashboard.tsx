@@ -36,6 +36,9 @@ interface DashboardProps {
 
   onAnalysisComplete?: (result: GameAnalysis) => void;
   isAdmin?: boolean;
+
+  isOrganizationAdmin?: boolean;
+  organizationAdminAccessError?: string;
 }
 
 // ==================================================
@@ -105,7 +108,9 @@ function Dashboard({
   accountEmail = "",
   onLogout,
   onAnalysisComplete,
-  isAdmin = false
+  isAdmin = false,
+  isOrganizationAdmin = false,
+  organizationAdminAccessError = "",
 }: DashboardProps) {
   // ==================================================
   // GAME SEARCH
@@ -311,6 +316,8 @@ function Dashboard({
         accountEmail={accountEmail}
         onLogout={onLogout}
         isAdmin={isAdmin}
+        isOrganizationAdmin={isOrganizationAdmin}
+        organizationAdminAccessError={organizationAdminAccessError}
       />
 
 

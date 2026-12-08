@@ -29,6 +29,8 @@ interface MyGamesProps {
   // Opens and analyzes the selected game in the Developer Dashboard.
   onOpenGame: (appId: string) => void;
   isAdmin?: boolean;
+  isOrganizationAdmin?: boolean;
+  organizationAdminAccessError?: string;
 }
 
 interface ManagedGame {
@@ -59,6 +61,9 @@ function MyGames({
   onLogout,
   onOpenGame,
   isAdmin = false,
+  isOrganizationAdmin = false,
+  organizationAdminAccessError = "",
+  
 }: MyGamesProps) {
   // =========================================================
   // STATE
@@ -374,6 +379,8 @@ const handleRefreshGames = async () => {
         accountEmail={accountEmail}
         onLogout={onLogout}
         isAdmin={isAdmin}
+        isOrganizationAdmin={isOrganizationAdmin}
+        organizationAdminAccessError={organizationAdminAccessError}
       />
 
       <section className="my-games-content">

@@ -91,6 +91,8 @@ interface SettingsProps {
   onSteamConnect: () => void;
   onSteamDisconnect: () => void;
   isAdmin?: boolean;
+  isOrganizationAdmin?: boolean;
+  organizationAdminAccessError?: string;
 }
 
 function Settings({
@@ -105,6 +107,8 @@ function Settings({
   accountEmail = "",
   onLogout,
   isAdmin = false,
+  isOrganizationAdmin = false,
+  organizationAdminAccessError = "",
 }: SettingsProps) {
   const [preferences, setPreferences] =
     useState<Preferences>(loadPreferences);
@@ -801,6 +805,8 @@ function Settings({
         accountEmail={accountEmail}
         onLogout={onLogout}
         isAdmin={isAdmin}
+        isOrganizationAdmin={isOrganizationAdmin}
+        organizationAdminAccessError={organizationAdminAccessError}
       />
 
       <main className="term-main">

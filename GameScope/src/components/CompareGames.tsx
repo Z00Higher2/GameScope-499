@@ -34,6 +34,8 @@ interface CompareGamesProps {
   accountEmail?: string;
   onLogout?: () => void;
   isAdmin?: boolean;
+  isOrganizationAdmin?: boolean;
+  organizationAdminAccessError?: string;
 }
 
 interface Game {
@@ -256,6 +258,8 @@ function CompareGames({
   accountEmail = "",
   onLogout,
   isAdmin = false,
+  isOrganizationAdmin = false,
+  organizationAdminAccessError = "",
 }: CompareGamesProps) {
   const [search, setSearch] = useState("");
   const [searchResults, setSearchResults] = useState<Game[]>([]);
@@ -475,6 +479,8 @@ function CompareGames({
     accountEmail,
     onLogout,
     isAdmin,
+    isOrganizationAdmin,
+    organizationAdminAccessError,
   };
 
   // -------------------------------------------------

@@ -41,6 +41,8 @@ interface PlayerHomeProps {
   onLogout: () => void;
   steamConnected: boolean;
   isAdmin?: boolean;
+  isOrganizationAdmin?: boolean;
+  organizationAdminAccessError?: string;
 }
 
 // ==================================================
@@ -470,6 +472,8 @@ function PlayerHome({
   accountEmail = "",
   onLogout,
   isAdmin = false,
+  isOrganizationAdmin = false,
+  organizationAdminAccessError = "",
 }: PlayerHomeProps) {
   const revealRef = useScrollReveal();
 
@@ -814,6 +818,8 @@ function PlayerHome({
         accountEmail={accountEmail}
         onLogout={onLogout}
         isAdmin={isAdmin}
+        isOrganizationAdmin={isOrganizationAdmin}
+        organizationAdminAccessError={organizationAdminAccessError}
       />
 
       <ReviewHero

@@ -24,6 +24,8 @@ interface ReviewsProps {
   accountEmail?: string;
   onLogout?: () => void;
   isAdmin?: boolean;
+  isOrganizationAdmin?: boolean;
+  organizationAdminAccessError?: string;
 }
 
 type Review = ReviewCard;
@@ -186,6 +188,8 @@ function Reviews({
   accountEmail = "",
   onLogout,
   isAdmin = false,
+  isOrganizationAdmin = false,
+  organizationAdminAccessError = "",
 }: ReviewsProps) {
   const [preferences] = useState(loadPreferences);
   const [sentimentFilter, setSentimentFilter] = useState<string>(
@@ -456,6 +460,8 @@ function Reviews({
       accountEmail={accountEmail}
       onLogout={onLogout}
       isAdmin={isAdmin}
+      isOrganizationAdmin={isOrganizationAdmin}
+      organizationAdminAccessError={organizationAdminAccessError}
     />
   );
 

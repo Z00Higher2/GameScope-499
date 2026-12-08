@@ -44,6 +44,9 @@ interface AnalyticsProps {
   // Opens a game picked from Compare games (the old Issues page did this)
   onOpenGame: (appId: string) => Promise<void>;
   initialTab?: AnalyticsTab;
+
+  isOrganizationAdmin?: boolean;
+  organizationAdminAccessError?: string;
 }
 
 const TABS: { id: AnalyticsTab; label: string }[] = [
@@ -133,6 +136,8 @@ function Analytics({
   isAdmin = false,
   onOpenGame,
   initialTab = "overview",
+  isOrganizationAdmin = false,
+  organizationAdminAccessError = "",
 }: AnalyticsProps) {
   const [tab, setTab] = useState<AnalyticsTab>(initialTab);
   const [topicView, setTopicView] = useState<"complaints" | "praise">(
@@ -170,6 +175,8 @@ function Analytics({
       accountEmail={accountEmail}
       onLogout={onLogout}
       isAdmin={isAdmin}
+      isOrganizationAdmin={isOrganizationAdmin}
+      organizationAdminAccessError={organizationAdminAccessError}
     />
   );
 

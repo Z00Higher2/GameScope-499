@@ -269,6 +269,10 @@ function App() {
   useEffect(() => {
     let cancelled = false;
 
+    if (authLoading) {
+      return;
+    }
+
     if (!account) {
       setHasOrganizationAdminAccess(false);
       setOrganizationAdminAccessError("");
@@ -309,7 +313,7 @@ function App() {
     return () => {
       cancelled = true;
     };
-  }, [account?.userId]);
+}, [account?.userId, authLoading]);
 
   // Guests can browse either side; logged-in accounts
   // can only access features allowed by their roles.

@@ -80,6 +80,9 @@ interface ProfileProps {
     negativePercentage: number;
     totalReviews: number;
   }[];
+
+  isOrganizationAdmin?: boolean;
+  organizationAdminAccessError?: string;
 }
 
 interface DeveloperProfileData {
@@ -162,6 +165,8 @@ function Profile({
   activityHistory,
   activityError,
   onClearActivity,
+  isOrganizationAdmin = false,
+  organizationAdminAccessError = "",
 }: ProfileProps) {
   const isPlayer = mode === "player";
   const canRequestDeveloperAccess =
@@ -1155,6 +1160,8 @@ function Profile({
         accountEmail={accountEmail}
         onLogout={onLogout}
         isAdmin={isAdmin}
+        isOrganizationAdmin={isOrganizationAdmin}
+        organizationAdminAccessError={organizationAdminAccessError}
       />
 
       <main className="profile-content">

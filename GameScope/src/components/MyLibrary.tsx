@@ -21,6 +21,8 @@ interface MyLibraryProps {
   onLogout: () => void;
   isAdmin?: boolean;
   onAnalyzeGame: (appId: string, gameName: string) => void;
+  isOrganizationAdmin?: boolean;
+  organizationAdminAccessError?: string;
 
 }
 
@@ -183,6 +185,8 @@ function MyLibrary({
   onLogout,
   isAdmin = false,
   onAnalyzeGame,
+  isOrganizationAdmin = false,
+  organizationAdminAccessError = "",
 }: MyLibraryProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [games, setGames] = useState<SteamLibraryGame[]>([]);
@@ -343,6 +347,8 @@ function MyLibrary({
       accountEmail={accountEmail}
       onLogout={onLogout}
       isAdmin={isAdmin}
+      isOrganizationAdmin={isOrganizationAdmin}
+      organizationAdminAccessError={organizationAdminAccessError}
     />
   );
 
