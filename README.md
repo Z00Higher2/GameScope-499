@@ -230,7 +230,17 @@ http://127.0.0.1:8000/api/health
 
 A successful local database connection should report a connected database.
 
-To run the API security tests, open another terminal in `GameReview`, activate the virtual environment, and run:
+Pytest does not run automatically on save, app startup, or commit. From
+`GameReview`, activate the virtual environment and run the default backend test
+suite manually:
+
+```bash
+python -m pytest -q
+```
+
+This discovers the `test_*.py` files. The API security tests are in
+`api_security.py`, which does not match pytest's default filename pattern, so
+run that file explicitly:
 
 ```bash
 python -m pytest -v api_security.py
