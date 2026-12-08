@@ -210,13 +210,24 @@ def junk_reason(review, seen_texts):
 # FILTER REVIEWS
 # ==========================================
 
-def filter_reviews(reviews):
+def filter_reviews(reviews, existing_review_ids=None):
 
     kept = []
     removed = {}
     seen_texts = set()
+    refresh_existing = []
+    existing_review_ids = {
+        str(review_id) for review_id in (existing_review_ids or set())
+    }
 
-    for review in reviews:
+    ordered_reviews = sorted(
+        reviews,
+        key=lambda review: (
+            str(review.get("review_id") or "") not in existing_review_ids
+        ),
+    )
+
+    for review in ordered_reviews:
 
         reason = junk_reason(
             review,
@@ -228,12 +239,17 @@ def filter_reviews(reviews):
             removed[reason] = (
                 removed.get(reason, 0) + 1
             )
+            if (
+                reason == "duplicate"
+                and str(review.get("review_id") or "") in existing_review_ids
+            ):
+                refresh_existing.append(review)
 
         else:
 
             kept.append(review)
 
-    return kept, removed
+    return kept, removed, refresh_existing
 
 
 # ==========================================
@@ -360,7 +376,7 @@ if __name__ == "__main__":
     # Filter
     # ------------------------------------------
 
-    kept, removed = filter_reviews(
+    kept, removed, _ = filter_reviews(
         reviews
     )
 

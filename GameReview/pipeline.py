@@ -275,7 +275,7 @@ def ensure_schema():
             cursor.execute(
                 """
                 UPDATE organization_memberships
-                SET requested_at = CURRENT_TIMESTAMP
+                SET requested_at = COALESCE(requested_at, joined_at)
                 WHERE requested_at IS NULL
                 """
             )
@@ -413,27 +413,33 @@ def run_pipeline(app_id, max_reviews=500, language="english"):
             f"Steam has no {language} reviews for {game['game_name']}."
         )
 
-    kept, removed = filter_reviews(reviews)
-
-    if not kept:
-        raise PipelineError(
-            f"None of the {len(reviews)} reviews for "
-            f"{game['game_name']} passed the junk filter."
-        )
-
-    # Same shape as steam_reviews_filtered_<id>.csv,
-    # so the importer's checks run exactly as they do for CSV files.
-
-    rows = [
-        as_csv_row(app_id, game, review)
-        for review in kept
-    ]
-
-    game_data, review_rows, tag_data = importer.parse_rows(rows, app_id)
-
     connection = importer.connect_database()
 
     try:
+        existing_review_ids = importer.get_existing_review_ids(
+            connection,
+            app_id,
+        )
+        kept, removed, refresh_existing = filter_reviews(
+            reviews,
+            existing_review_ids,
+        )
+
+        if not kept and not refresh_existing:
+            raise PipelineError(
+                f"None of the {len(reviews)} reviews for "
+                f"{game['game_name']} passed the junk filter."
+            )
+
+        # Existing IDs rejected only for duplicate text are refreshed too;
+        # new duplicate-text IDs remain excluded by the filter.
+        reviews_to_import = kept + refresh_existing
+        rows = [
+            as_csv_row(app_id, game, review)
+            for review in reviews_to_import
+        ]
+        game_data, review_rows, tag_data = importer.parse_rows(rows, app_id)
+
         game_id, imported, skipped = importer.import_reviews(
             connection,
             game_data,

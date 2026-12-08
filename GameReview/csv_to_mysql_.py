@@ -271,6 +271,17 @@ def parse_rows(rows, requested_app_id):
             helpful_votes = int((row.get("helpful_votes") or "0").strip() or "0")
             if helpful_votes < 0:
                 raise ValueError("helpful_votes cannot be negative.")
+            early_access_value = (
+                row.get("written_during_early_access") or ""
+            ).strip()
+            written_during_early_access = (
+                parse_bool(
+                    early_access_value,
+                    "written_during_early_access",
+                )
+                if early_access_value
+                else None
+            )
             # SteamGameReviewer_.py names these review_posted_at and
             # review_updated_at; older CSV files use created_at/updated_at
             created_at = parse_datetime(
@@ -314,6 +325,7 @@ def parse_rows(rows, requested_app_id):
                 playtime_at_review,
                 helpful_votes,
                 (row.get("language") or "").strip() or None,
+                written_during_early_access,
                 created_at,
                 updated_at,
             )
@@ -364,6 +376,23 @@ def connect_database(use_database=True):
 # ==========================================
 # Import Game and Reviews into MySQL
 # ==========================================
+
+def get_existing_review_ids(connection, app_id):
+    cursor = connection.cursor()
+    try:
+        cursor.execute(
+            """
+            SELECT reviews.review_id
+            FROM reviews
+            JOIN games ON games.game_id = reviews.game_id
+            WHERE games.app_id = %s
+            """,
+            (app_id,),
+        )
+        return {str(row[0]) for row in cursor.fetchall()}
+    finally:
+        cursor.close()
+
 
 def import_reviews(connection, game_data, reviews, input_file, tag_data=None):
     cursor = connection.cursor()
@@ -432,18 +461,31 @@ def import_reviews(connection, game_data, reviews, input_file, tag_data=None):
                 INSERT INTO reviews (
                     game_id, review_id, review_text, recommended,
                     playtime_hours, playtime_at_review_hours,
-                    helpful_votes, language, created_at, updated_at
+                    helpful_votes, language, written_during_early_access,
+                    created_at, updated_at
                 )
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                VALUES (
+                    %s, %s, %s, %s, %s, %s, %s, %s,
+                    COALESCE(%s, FALSE), %s, %s
+                )
                 ON DUPLICATE KEY UPDATE
-                    -- Fill in dates missing from earlier imports; an
-                    -- already-stored review is otherwise left unchanged
+                    review_text = VALUES(review_text),
+                    recommended = VALUES(recommended),
+                    playtime_hours = VALUES(playtime_hours),
+                    playtime_at_review_hours = VALUES(playtime_at_review_hours),
+                    helpful_votes = VALUES(helpful_votes),
+                    language = VALUES(language),
+                    written_during_early_access = IF(
+                        %s IS NULL,
+                        written_during_early_access,
+                        VALUES(written_during_early_access)
+                    ),
                     created_at = COALESCE(created_at, VALUES(created_at)),
-                    updated_at = COALESCE(updated_at, VALUES(updated_at))
+                    updated_at = COALESCE(VALUES(updated_at), updated_at)
                 """,
-                (game_id, *review),
+                (game_id, *review, review[7]),
             )
-            if cursor.rowcount == 1:
+            if cursor.rowcount > 0:
                 imported += 1
             else:
                 skipped += 1
