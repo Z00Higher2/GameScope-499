@@ -1,8 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+
+import { useEffect, useRef, useState } from "react";
 import "./Intro.css";
 import logo from "../img/gamescope-logo-light.png";
-import type { Page, Mode } from "../type";
-
+import type { Mode } from "../type";
 
 interface IntroProps {
   darkMode: boolean;
@@ -11,7 +11,9 @@ interface IntroProps {
   setMode: React.Dispatch<React.SetStateAction<Mode>>;
   onGetStarted: () => void;
   onLoginClick: () => void;
-
+  isLoggedIn: boolean;
+  onProfileClick: () => void;
+  username: string;
 }
 
 // Clicking CREDIT adds one; reaching this spins the reel for a jackpot
@@ -24,6 +26,9 @@ function Intro({
   setMode,
   onGetStarted,
   onLoginClick,
+  isLoggedIn,
+  onProfileClick,
+  username,
 }: IntroProps) {
   // Arcade controls: ← / → pick a player, Enter presses start
   useEffect(() => {
@@ -49,35 +54,10 @@ function Intro({
   const [reel, setReel] = useState<string | null>(null);
   const [jackpot, setJackpot] = useState(false);
   const timers = useRef<number[]>([]);
-  const cabinetRef = useRef<HTMLElement>(null);
-  const [fitScale, setFitScale] = useState(1);
-
-  // Shrink the cabinet on short windows so the start screen never scrolls
-  useLayoutEffect(() => {
-    const cabinet = cabinetRef.current;
-    if (!cabinet) return;
-
-    const fit = () => {
-      const room =
-        window.innerHeight -
-        cabinet.offsetTop -
-        parseFloat(getComputedStyle(cabinet).marginBottom);
-      setFitScale(Math.min(1, room / cabinet.offsetHeight));
-    };
-
-    fit();
-    const observer = new ResizeObserver(fit);
-    observer.observe(cabinet);
-    window.addEventListener("resize", fit);
-
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("resize", fit);
-    };
-  }, []);
 
   useEffect(() => {
     const pending = timers.current;
+
     return () => {
       pending.forEach((id) => {
         window.clearTimeout(id);
@@ -90,6 +70,7 @@ function Intro({
     if (reel !== null || jackpot) return;
 
     const next = credits + 1;
+
     if (next < JACKPOT_CREDITS) {
       setCredits(next);
       return;
@@ -101,6 +82,7 @@ function Intro({
       setReel(null);
       setJackpot(true);
       setHiScore((score) => score + JACKPOT_POINTS);
+
       timers.current.push(
         window.setTimeout(() => {
           setJackpot(false);
@@ -134,11 +116,9 @@ function Intro({
       <main className="intro-main">
         {/* Arcade start screen */}
         <section
-          ref={cabinetRef}
           className={`arcade-cabinet ${isPlayer ? "arcade-p1" : "arcade-p2"} ${
             jackpot ? "arcade-jackpot" : ""
           }`}
-          style={fitScale < 1 ? { transform: `scale(${fitScale})` } : undefined}
           aria-label="GameScope start screen"
         >
           <div className="arcade-screen">
@@ -153,14 +133,23 @@ function Intro({
               </span>
 
               <div className="arcade-top-actions">
-                <button
-                  type="button"
-                  className="arcade-login"
-                  onClick={onLoginClick}
-                  aria-label="Go to Login"
-                >
-                  LOGIN
-                </button>
+                {isLoggedIn ? (
+                  <button
+                    type="button"
+                    className="arcade-login"
+                    onClick={onProfileClick}
+                  >
+                    {username || "MY ACCOUNT"}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="arcade-login"
+                    onClick={onLoginClick}
+                  >
+                    LOGIN
+                  </button>
+                )}
               </div>
             </header>
 
@@ -173,7 +162,9 @@ function Intro({
                 {isPlayer ? (
                   <>
                     <span>REAL GAME REVIEWS</span>
-                    <span className="arcade-highlight">FROM REAL PEOPLE.</span>
+                    <span className="arcade-highlight">
+                      FROM REAL PEOPLE.
+                    </span>
                   </>
                 ) : (
                   <>
@@ -275,6 +266,7 @@ function Intro({
 
             <footer className="arcade-bottom">
               <span>© 2026 GAMESCOPE</span>
+
               <button
                 type="button"
                 className={`arcade-credit ${reel !== null ? "spinning" : ""} ${

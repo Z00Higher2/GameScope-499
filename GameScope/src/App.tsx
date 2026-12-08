@@ -1029,10 +1029,7 @@ function App() {
       currentPage !== "login" &&
       currentPage !== "signup" &&
       currentPage !== "forgot-password" &&
-      currentPage !== "reset-password" &&
-      currentPage !== "profile" &&
-      currentPage !== "admin-organizations" &&
-      currentPage !== "organization-admin" ? (
+      currentPage !== "reset-password" ? (
         <Intro
           darkMode={darkMode}
           setDarkMode={setDarkMode}
@@ -1042,6 +1039,13 @@ function App() {
           onLoginClick={() => {
             setLoginFromIntro(true);
             setCurrentPage("login");
+          }}
+          isLoggedIn={isLoggedIn}
+          username={account?.username ?? ""}
+          onProfileClick={() => {
+            setShowIntro(false);
+            sessionStorage.setItem("gamescope-show-intro", "false");
+            setCurrentPage("profile");
           }}
         />
       ) : (

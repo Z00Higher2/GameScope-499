@@ -2075,10 +2075,10 @@
   background: var(--accent-soft);
 }
 
+
 /* =========================================================
    ARCADE START SCREEN
-   The screen stays dark in light and dark mode, like an
-   arcade monitor. Player 1 is green, Player 2 is purple.
+   Full-screen arcade experience — no cabinet or monitor box.
 ========================================================= */
 
 .arcade-cabinet {
@@ -2104,32 +2104,38 @@
   --arcade-pixel: "Press Start 2P", "Courier New", monospace;
   --arcade-mono: "VT323", "Courier New", monospace;
 
-  /* Solid layers like a cabinet front: cabinet body, black bezel,
-     then the screen */
-  margin: 0 0 38px;
-  padding: 28px;
-  border: 12px solid #1c1e2c;
-  background: #050508;
+  width: 100%;
+  min-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
 
-/* Solid backdrop behind the cabinet instead of the grid and glow.
-   The start screen fills the window exactly: no scrolling and no page
-   background showing below it (Intro.tsx shrinks the cabinet to fit
-   short windows). */
 .intro-page.arcade-page {
+  width: 100%;
   height: 100vh;
   height: 100dvh;
-  min-height: 0;
+  min-height: 100dvh;
   overflow: hidden;
-  background: #dcdae6;
-}
-
-.arcade-page .arcade-cabinet {
-  transform-origin: top center;
+  background: #08080d;
 }
 
 .intro-page.arcade-page.intro-dark {
   background: #08080d;
+}
+
+.arcade-page .intro-main {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  min-height: 100dvh;
+  margin: 0;
+  padding: 0;
+}
+
+.arcade-page .arcade-cabinet {
+  transform-origin: top center;
 }
 
 .arcade-p1 {
@@ -2144,16 +2150,17 @@
   --arcade-accent-soft: var(--arcade-p2-soft);
 }
 
+/* Full-screen arcade content */
+
 .arcade-screen {
   display: flex;
   flex-direction: column;
-  min-height: calc(100vh - 164px);
-  min-height: calc(100dvh - 164px);
-  padding: 22px 32px 24px;
-
-  border: 4px solid var(--arcade-line);
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 12px clamp(18px, 5vw, 80px);
+  border: 0;
   background: var(--arcade-bg);
-
   color: var(--arcade-text);
   font-family: var(--arcade-mono);
 }
@@ -2174,8 +2181,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding-bottom: 14px;
-  border-bottom: 3px dashed var(--arcade-line);
+  padding-bottom: 18px;
+  border-bottom: 2px dashed var(--arcade-line);
 }
 
 .arcade-brand {
@@ -2188,8 +2195,8 @@
 }
 
 .arcade-brand img {
-  width: 30px;
-  height: 30px;
+  width: 34px;
+  height: 34px;
   object-fit: contain;
 }
 
@@ -2206,7 +2213,7 @@
 }
 
 .arcade-cabinet .arcade-login {
-  padding: 9px 12px;
+  padding: 10px 14px;
   border: 2px solid var(--arcade-accent-strong);
   background: transparent;
   color: var(--arcade-accent-soft);
@@ -2219,42 +2226,18 @@
   color: var(--arcade-bg);
 }
 
-.arcade-theme {
-  display: grid;
-  width: 38px;
-  height: 38px;
-  place-items: center;
-  border: 2px solid var(--arcade-line);
-  background: transparent;
-  color: var(--arcade-muted);
-}
-
-.arcade-theme:hover {
-  border-color: var(--arcade-dim);
-  color: var(--arcade-text);
-}
-
-.arcade-theme svg {
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
 /* Title */
 
 .arcade-hero {
-  padding: 40px 0 8px;
+  min-height: 300px;
+  padding: clamp(35px, 7vh, 75px) 0 8px;
   text-align: center;
   animation: arcade-in 0.4s steps(4) both;
 }
 
 .arcade-badge {
   display: inline-block;
-  padding: 7px 12px;
+  padding: 9px 14px;
   border: 2px solid var(--arcade-accent-strong);
   color: var(--arcade-accent);
   font-family: var(--arcade-pixel);
@@ -2265,13 +2248,13 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
-  margin: 28px 0 0;
+  gap: 10px;
+  margin: 32px 0 0;
   color: var(--arcade-text);
   font-family: var(--arcade-pixel);
-  font-size: clamp(15px, 3.4vw, 42px);
+  font-size: clamp(18px, 3.5vw, 46px);
   font-weight: 400;
-  line-height: 1.5;
+  line-height: 1.6;
 }
 
 .arcade-highlight {
@@ -2279,17 +2262,17 @@
 }
 
 .arcade-hero p {
-  max-width: 640px;
-  margin: 22px auto 0;
+  max-width: 720px;
+  margin: 24px auto 0;
   color: var(--arcade-muted);
-  font-size: 26px;
-  line-height: 1.2;
+  font-size: clamp(20px, 2vw, 28px);
+  line-height: 1.4;
 }
 
 /* Player select */
 
 .arcade-select-label {
-  margin: 34px 0 16px;
+  margin: clamp(28px, 5vh, 48px) 0 18px;
   color: var(--arcade-dim);
   font-family: var(--arcade-pixel);
   font-size: 12px;
@@ -2299,27 +2282,32 @@
 .arcade-slots {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
+  gap: 22px;
   width: 100%;
-  max-width: 860px;
+  max-width: 1000px;
   margin: 0 auto;
 }
 
 .arcade-cabinet .arcade-slot {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 18px;
-
-  border: 3px solid var(--arcade-line);
+  gap: 15px;
+  min-height: 150px;
+  padding: 24px;
+  border: 2px solid var(--arcade-line);
   background: var(--arcade-panel);
   color: var(--arcade-text);
   font-family: var(--arcade-mono);
   text-align: left;
+  transition:
+    border-color 0.2s ease,
+    background 0.2s ease,
+    transform 0.2s ease;
 }
 
 .arcade-slot:hover {
   border-color: var(--arcade-dim);
+  transform: translateY(-3px);
 }
 
 .arcade-cabinet .arcade-slot-p2 {
@@ -2395,19 +2383,19 @@
 .arcade-slot-text {
   color: var(--arcade-muted);
   font-size: 23px;
-  line-height: 1.1;
+  line-height: 1.3;
 }
 
 /* Start */
 
 .arcade-start-row {
-  margin: 34px 0 28px;
+  margin: clamp(28px, 5vh, 45px) 0 30px;
   text-align: center;
 }
 
 .arcade-cabinet .arcade-start {
-  padding: 16px 24px;
-  border: 3px solid var(--arcade-accent-soft);
+  padding: 17px 28px;
+  border: 2px solid var(--arcade-accent-soft);
   background: var(--arcade-accent);
   color: var(--arcade-bg);
   font-family: var(--arcade-pixel);
@@ -2420,7 +2408,7 @@
 }
 
 .arcade-mode {
-  margin: 14px 0 0;
+  margin: 15px 0 0;
   color: var(--arcade-dim);
   font-size: 22px;
 }
@@ -2431,8 +2419,8 @@
   display: flex;
   justify-content: space-between;
   margin-top: auto;
-  padding-top: 14px;
-  border-top: 3px dashed var(--arcade-line);
+  padding-top: 18px;
+  border-top: 2px dashed var(--arcade-line);
   color: var(--arcade-faint);
   font-family: var(--arcade-pixel);
   font-size: 11px;
@@ -2466,7 +2454,6 @@
 
 .arcade-jackpot .arcade-screen {
   border-color: var(--arcade-gold);
-  transition: border-color 0.2s steps(2);
 }
 
 @keyframes arcade-reel {
@@ -2497,19 +2484,19 @@
   }
 }
 
+/* Mobile */
+
 @media (max-width: 760px) {
   .arcade-cabinet {
-    padding: 10px;
-    border-width: 6px;
+    min-height: 100dvh;
+    padding: 0;
+    border: 0;
   }
 
   .arcade-screen {
-    min-height: calc(100vh - 110px);
-    min-height: calc(100dvh - 110px);
-  }
-
-  .arcade-screen {
-    padding: 16px;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: 18px;
   }
 
   .arcade-top {
@@ -2518,6 +2505,14 @@
 
   .arcade-hiscore {
     display: none;
+  }
+
+  .arcade-hero {
+  min-height: auto;
+  padding-top: 38px;
+}
+  .arcade-hero h1 {
+    font-size: clamp(15px, 5vw, 25px);
   }
 
   .arcade-slots {
@@ -2534,7 +2529,11 @@
   }
 
   .arcade-hero p {
-    font-size: 22px;
+    font-size: 20px;
+  }
+
+  .arcade-slot-text {
+    font-size: 20px;
   }
 }
 
