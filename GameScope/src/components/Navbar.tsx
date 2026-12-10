@@ -101,6 +101,17 @@ function Navbar({
       return;
     }
 
+    // Organization Management requires an authorized administrator.
+    if (
+      page === "organization-management" &&
+      (!isLoggedIn || (!isAdmin && !isOrganizationAdmin))
+    ) {
+      setCurrentPage("login");
+      setMobileExpanded(false);
+      setAccountDropdownOpen(false);
+      return;
+    }
+
     setCurrentPage(page);
     setMobileExpanded(false);
     setAccountDropdownOpen(false);
@@ -355,45 +366,22 @@ function Navbar({
           )}
         </div>
 
-        {/* Admin navigation - Admin only */}
-        {isAdmin && isLoggedIn && (
+        {/* Unified Organization Management navigation */}
+        {(isAdmin || isOrganizationAdmin) && isLoggedIn && (
           <div className="navbar-admin">
-            <span className="navbar-admin-label">ADMIN</span>
+            <span className="navbar-admin-label">
+              ORGANIZATION MANAGEMENT
+            </span>
 
             <button
               type="button"
               className={`nav-item ${
-                currentPage === "admin-organizations" ? "active" : ""
+                currentPage === "organization-management"
+                  ? "active"
+                  : ""
               }`}
-              onClick={() => navigateTo("admin-organizations")}
-              aria-label="Go to Admin Organizations"
-            >
-              <span className="nav-icon">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M3 21h18" />
-                  <path d="M5 21V7l7-4 7 4v14" />
-                  <path d="M9 9h.01" />
-                  <path d="M15 9h.01" />
-                  <path d="M9 13h.01" />
-                  <path d="M15 13h.01" />
-                  <path d="M10 21v-4h4v4" />
-                </svg>
-              </span>
-              <span className="nav-text">Organizations</span>
-            </button>
-          </div>
-        )}
-
-        {isOrganizationAdmin && isLoggedIn && (
-          <div className="navbar-admin">
-            <span className="navbar-admin-label">ORG ADMIN</span>
-            <button
-              type="button"
-              className={`nav-item ${
-                currentPage === "organization-admin" ? "active" : ""
-              }`}
-              onClick={() => navigateTo("organization-admin")}
-              aria-label="Go to Organization Admin"
+              onClick={() => navigateTo("organization-management")}
+              aria-label="Go to Organization Management"
             >
               <span className="nav-icon">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -404,7 +392,7 @@ function Navbar({
                   <path d="M10 21v-4h4v4" />
                 </svg>
               </span>
-              <span className="nav-text">Organization Admin</span>
+              <span className="nav-text">Organization Management</span>
             </button>
           </div>
         )}
@@ -416,7 +404,6 @@ function Navbar({
           </p>
         )}
 
-        
         {/* Settings and Account */}
         <div className="navbar-bottom">
           {/* Settings */}

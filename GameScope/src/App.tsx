@@ -15,8 +15,7 @@ import SignUp from "./components/SignUp";
 import ForgotPassword from "./components/ForgotPassword";
 import ResetPassword from "./components/ResetPassword";
 import Profile from "./components/Profile";
-import AdminOrganizations from "./components/AdminOrganizations";
-import OrganizationAdmin from "./components/OrganizationAdmin";
+import OrganizationManagement from "./components/OrganizationManagement";
 
 import {
   analyzeGame,
@@ -261,8 +260,10 @@ function App() {
 
   const [hasOrganizationAdminAccess, setHasOrganizationAdminAccess] =
     useState(false);
+
   const [organizationAdminAccessError, setOrganizationAdminAccessError] =
     useState("");
+
   const [organizationMembershipsLoading, setOrganizationMembershipsLoading] =
     useState(true);
 
@@ -277,6 +278,7 @@ function App() {
       setHasOrganizationAdminAccess(false);
       setOrganizationAdminAccessError("");
       setOrganizationMembershipsLoading(false);
+
       return () => {
         cancelled = true;
       };
@@ -284,9 +286,11 @@ function App() {
 
     setOrganizationMembershipsLoading(true);
     setOrganizationAdminAccessError("");
+
     getOrganizationMembership()
       .then(({ memberships }) => {
         if (cancelled) return;
+
         setHasOrganizationAdminAccess(
           memberships.some(
             (membership) =>
@@ -297,7 +301,9 @@ function App() {
       })
       .catch((error: unknown) => {
         if (cancelled) return;
+
         setHasOrganizationAdminAccess(false);
+
         setOrganizationAdminAccessError(
           error instanceof Error
             ? error.message
@@ -313,7 +319,7 @@ function App() {
     return () => {
       cancelled = true;
     };
-}, [account?.userId, authLoading]);
+  }, [account?.userId, authLoading]);
 
   // Guests can browse either side; logged-in accounts
   // can only access features allowed by their roles.
@@ -413,7 +419,6 @@ function App() {
     useState<RecentActivity[]>([]);
 
   useEffect(() => {
-    
     if (!account?.email) {
       setActivityHistory([]);
       return;
@@ -425,25 +430,25 @@ function App() {
   }, [account?.email]);
 
   const clearRecentActivity = () => {
-  if (!account?.email) return;
-
-  const storageKey =
-    `gamescope-analysis-history-${account.email.toLowerCase()}`;
-
-  localStorage.removeItem(storageKey);
-  setActivityHistory([]);
-};
-
-  const recordAnalysis = (
-  result: GameAnalysis,
-  mode: Extract<Mode, "player" | "developer">
-) => {
     if (!account?.email) return;
 
     const storageKey =
       `gamescope-analysis-history-${account.email.toLowerCase()}`;
 
-      const newActivity: RecentActivity = {
+    localStorage.removeItem(storageKey);
+    setActivityHistory([]);
+  };
+
+  const recordAnalysis = (
+    result: GameAnalysis,
+    mode: Extract<Mode, "player" | "developer">
+  ) => {
+    if (!account?.email) return;
+
+    const storageKey =
+      `gamescope-analysis-history-${account.email.toLowerCase()}`;
+
+    const newActivity: RecentActivity = {
       appId: result.game.appId,
       gameName: result.game.name,
       analyzedAt:
@@ -500,12 +505,45 @@ function App() {
   // CURRENT PAGE
   // ------------------------------------------
 
+    // ------------------------------------------
+  // CURRENT PAGE
+  // ------------------------------------------
+
   const [currentPage, setCurrentPage] = useState<Page>(
     () => {
       if (
         window.location.pathname === "/reset-password"
       ) {
         return "reset-password";
+      }
+
+      const validPages: Page[] = [
+        "player",
+        "dashboard",
+        "organization-management",
+        "library",
+        "compare",
+        "login",
+        "signup",
+        "forgot-password",
+        "reset-password",
+        "my-games",
+        "reviews",
+        "analytics",
+        "issues",
+        "profile",
+        "settings",
+      ];
+
+      const savedPage = sessionStorage.getItem(
+        "gamescope-current-page"
+      );
+
+      if (
+        savedPage &&
+        validPages.includes(savedPage as Page)
+      ) {
+        return savedPage as Page;
       }
 
       const savedMode =
@@ -517,6 +555,15 @@ function App() {
     }
   );
 
+  useEffect(() => {
+    if (currentPage === "reset-password") return;
+
+    sessionStorage.setItem(
+      "gamescope-current-page",
+      currentPage
+    );
+  }, [currentPage]);
+
   const [loginFromIntro, setLoginFromIntro] =
     useState(false);
 
@@ -524,7 +571,7 @@ function App() {
   const [signInMode, setSignInMode] =
     useState<Mode>("player");
 
-  // A Steam sign-in error only shows on the visit it came back on
+  // A Steam sign-in error only shows on the visit it came back on.
   useEffect(() => {
     if (currentPage !== "login") setSteamLoginError("");
   }, [currentPage]);
@@ -540,32 +587,27 @@ function App() {
     }
   }, [authLoading, isLoggedIn, currentPage]);
 
-  // Admin-only pages send unauthorized accounts away.
-  useEffect(() => {
-    if (
-      !authLoading &&
-      currentPage === "admin-organizations" &&
-      !isAdmin
-    ) {
-      setCurrentPage(isLoggedIn ? "player" : "login");
-    }
-  }, [authLoading, currentPage, isAdmin, isLoggedIn]);
+  // ------------------------------------------
+  // ORGANIZATION MANAGEMENT ACCESS
+  // ------------------------------------------
 
   useEffect(() => {
     if (
       !authLoading &&
       !organizationMembershipsLoading &&
-      currentPage === "organization-admin" &&
-      (!isLoggedIn || !hasOrganizationAdminAccess)
+      currentPage === "organization-management" &&
+      (!isLoggedIn ||
+        (!isAdmin && !hasOrganizationAdminAccess))
     ) {
       setCurrentPage(isLoggedIn ? "player" : "login");
     }
   }, [
     authLoading,
-    currentPage,
-    hasOrganizationAdminAccess,
-    isLoggedIn,
     organizationMembershipsLoading,
+    currentPage,
+    isLoggedIn,
+    isAdmin,
+    hasOrganizationAdminAccess,
   ]);
 
   // ------------------------------------------
@@ -600,7 +642,7 @@ function App() {
   const [playerAnalysis, setPlayerAnalysis] =
     useState<GameAnalysis | null>(null);
 
-  // Selected Steam library game waiting for Player Home
+  // Selected Steam library game waiting for Player Home.
   const [libraryGameToAnalyze, setLibraryGameToAnalyze] =
     useState<{ appId: string; gameName: string } | null>(null);
 
@@ -983,12 +1025,13 @@ function App() {
     isAdmin,
     isOrganizationAdmin: hasOrganizationAdminAccess,
     organizationAdminAccessError,
-   
   };
 
   const accentValues =
     mode === "player" ? MODE_ACCENTS.player : MODE_ACCENTS.developer;
-  const accentColor: AccentColor = mode === "player" ? "green" : "purple";
+
+  const accentColor: AccentColor =
+    mode === "player" ? "green" : "purple";
 
   const activeAnalyzed =
     mode === "player"
@@ -1066,13 +1109,16 @@ function App() {
               />
             )}
 
-          {currentPage === "organization-admin" &&
+          {/* ORGANIZATION MANAGEMENT */}
+          {currentPage === "organization-management" &&
             isLoggedIn &&
-            hasOrganizationAdminAccess && (
-              <OrganizationAdmin
+            (isAdmin || hasOrganizationAdminAccess) &&
+            !organizationMembershipsLoading && (
+              <OrganizationManagement
                 {...sharedProps}
                 currentUserId={account?.userId ?? 0}
                 accentColor={accentColor}
+                setAccentColor={() => undefined}
               />
             )}
 
@@ -1228,17 +1274,6 @@ function App() {
                 analysis={developerAnalysis}
                 onOpenGame={openDeveloperGame}
                 initialTab={currentPage === "issues" ? "issues" : "overview"}
-              />
-            )}
-
-          {/* ADMIN: ORGANIZATION MANAGEMENT */}
-          {currentPage === "admin-organizations" &&
-            isLoggedIn &&
-            isAdmin && (
-              <AdminOrganizations
-                {...sharedProps}
-                accentColor={accentColor}
-                setAccentColor={() => undefined}
               />
             )}
 

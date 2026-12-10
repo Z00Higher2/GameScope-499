@@ -42,6 +42,7 @@ interface OrganizationAdminProps {
   organizationAdminAccessError: string;
   currentUserId: number;
   accentColor: AccentColor;
+  hideNavbar?: boolean;
 }
 
 const dateFormatter = new Intl.DateTimeFormat(undefined, {
@@ -81,6 +82,8 @@ function OrganizationAdmin({
   organizationAdminAccessError,
   currentUserId,
   accentColor,
+  hideNavbar = false,
+
 }: OrganizationAdminProps) {
   const [adminOrganizations, setAdminOrganizations] = useState<
     OrganizationMembership[]
@@ -297,24 +300,26 @@ function OrganizationAdmin({
         darkMode ? "organization-admin-dark" : "organization-admin-light"
       } organization-admin-accent-${accentColor}`}
     >
-      <Navbar
-        darkMode={darkMode}
-        setDarkMode={setDarkMode}
-        currentPage={currentPage}
-        setCurrentPage={setCurrentPage}
-        onLogoClick={onLogoClick}
-        mode={mode}
-        setMode={setMode}
-        isLoggedIn={isLoggedIn}
-        accountEmail={accountEmail}
-        onLogout={onLogout}
-        steamConnected={steamConnected}
-        onSteamConnect={onSteamConnect}
-        onSteamDisconnect={onSteamDisconnect}
-        isAdmin={isAdmin}
-        isOrganizationAdmin={isOrganizationAdmin}
-        organizationAdminAccessError={organizationAdminAccessError}
-      />
+      {!hideNavbar && (
+            <Navbar
+              darkMode={darkMode}
+              setDarkMode={setDarkMode}
+              currentPage={currentPage}
+              setCurrentPage={setCurrentPage}
+              onLogoClick={onLogoClick}
+              mode={mode}
+              setMode={setMode}
+              isLoggedIn={isLoggedIn}
+              accountEmail={accountEmail}
+              onLogout={onLogout}
+              steamConnected={steamConnected}
+              onSteamConnect={onSteamConnect}
+              onSteamDisconnect={onSteamDisconnect}
+              isAdmin={isAdmin}
+              isOrganizationAdmin={isOrganizationAdmin}
+              organizationAdminAccessError={organizationAdminAccessError}
+            />
+          )}
 
       <main className="organization-admin-main">
         <header className="organization-admin-header">

@@ -43,6 +43,7 @@ interface AdminOrganizationsProps {
   onSteamDisconnect: () => void;
   isAdmin?: boolean;
   isOrganizationAdmin?: boolean;
+  hideNavbar?: boolean;
 }
 
 const dateFormatter = new Intl.DateTimeFormat(undefined, {
@@ -74,6 +75,7 @@ function AdminOrganizations({
   accountEmail = "",
   isAdmin = false,
   isOrganizationAdmin = false,
+  hideNavbar = false,
 }: AdminOrganizationsProps) {
   const [organizations, setOrganizations] = useState<
     AdminOrganization[]
@@ -394,19 +396,21 @@ function AdminOrganizations({
           : "admin-organizations-light"
       } admin-organizations-accent-${accentColor}`}
     >
-      <Navbar
-        darkMode={darkMode}
-        setDarkMode={setDarkMode}
-        currentPage={currentPage}
-        setCurrentPage={setCurrentPage}
-        onLogoClick={onLogoClick}
-        mode={mode}
-        setMode={setMode}
-        isLoggedIn={isLoggedIn}
-        accountEmail={accountEmail}
-        isAdmin={isAdmin}
-        isOrganizationAdmin={isOrganizationAdmin}
-      />
+      {!hideNavbar && (
+          <Navbar
+            darkMode={darkMode}
+            setDarkMode={setDarkMode}
+            currentPage={currentPage}
+            setCurrentPage={setCurrentPage}
+            onLogoClick={onLogoClick}
+            mode={mode}
+            setMode={setMode}
+            isLoggedIn={isLoggedIn}
+            accountEmail={accountEmail}
+            isAdmin={isAdmin}
+            isOrganizationAdmin={isOrganizationAdmin}
+          />
+        )}
 
       <main className="admin-organizations-main">
         <header className="admin-organizations-header">

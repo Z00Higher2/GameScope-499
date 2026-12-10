@@ -1,514 +1,467 @@
 
 /* =========================================================
-   GAMESCOPE â€” ADMIN ORGANIZATIONS
-   Refined terminal-inspired management dashboard.
+   ORGANIZATION MANAGEMENT
+   Visual language matched to AnalyticsPage.css.
+   Clean dashboard layout, compact cards, subtle borders,
+   purple developer accent and green status indicators.
 ========================================================= */
 
 .admin-organizations-page {
-  --t-accent: #afa9ec;
-  --t-ink: #26215c;
-  --t-dim: rgba(175, 169, 236, 0.65);
-  --t-faint: rgba(175, 169, 236, 0.08);
-  --t-glow: rgba(175, 169, 236, 0.16);
-  --t-bg: #0d0c13;
-  --t-panel: rgba(175, 169, 236, 0.035);
-  --t-border: rgba(175, 169, 236, 0.18);
-  --t-mono: "Share Tech Mono", Consolas, monospace;
+  --org-accent: #534ab7;
+  --org-accent-bright: #afa9ec;
+  --org-accent-soft: rgba(175, 169, 236, 0.18);
+  --org-green: #1d9e75;
+  --org-green-bright: #5dcaa5;
+  --org-bg: var(--page-bg, #f7f7f8);
+  --org-card: var(--card-bg, #ffffff);
+  --org-text: var(--text-primary, #171717);
+  --org-muted: var(--text-secondary, #737373);
+  --org-line: rgba(23, 23, 23, 0.08);
+  --org-field: var(--input-bg, #f3f4f6);
+  --org-heavy: "Archivo Black", "Arial Black", sans-serif;
 
-  position: relative;
   min-height: 100vh;
-  overflow: hidden;
-  background:
-    radial-gradient(ellipse at 12% 8%, var(--t-glow), transparent 35%),
-    radial-gradient(ellipse at 90% 85%, rgba(112, 101, 238, 0.07), transparent 35%),
-    var(--t-bg);
-  color: var(--t-accent);
-  font-family: var(--t-mono);
-  transition: background 0.35s ease, color 0.35s ease;
+  width: 100%;
+  overflow-x: hidden;
+  background: var(--org-bg);
+  color: var(--org-text);
+  font-family: inherit;
+  transition: background 0.2s ease, color 0.2s ease;
 }
 
-/* Accent colors */
-
-.admin-organizations-accent-purple {
-  --t-accent: #afa9ec;
-  --t-ink: #26215c;
-  --t-dim: rgba(175, 169, 236, 0.65);
-  --t-faint: rgba(175, 169, 236, 0.08);
-  --t-glow: rgba(175, 169, 236, 0.16);
-  --t-border: rgba(175, 169, 236, 0.2);
+.admin-organizations-page * {
+  box-sizing: border-box;
 }
 
-.admin-organizations-accent-blue {
-  --t-accent: #70a5ff;
-  --t-ink: #172e5c;
-  --t-dim: rgba(112, 165, 255, 0.65);
-  --t-faint: rgba(112, 165, 255, 0.08);
-  --t-glow: rgba(112, 165, 255, 0.16);
-  --t-border: rgba(112, 165, 255, 0.2);
+.admin-organizations-page button,
+.admin-organizations-page input {
+  font: inherit;
 }
 
-.admin-organizations-accent-green {
-  --t-accent: #5dcaa5;
-  --t-ink: #04342c;
-  --t-dim: rgba(93, 202, 165, 0.65);
-  --t-faint: rgba(93, 202, 165, 0.08);
-  --t-glow: rgba(93, 202, 165, 0.16);
-  --t-border: rgba(93, 202, 165, 0.2);
+.admin-organizations-page button {
+  cursor: pointer;
 }
 
-/* Theme variants */
+/* =========================================================
+   THEMES
+========================================================= */
 
 .admin-organizations-dark {
-  --t-bg: #0d0c13;
-  --t-panel: rgba(255, 255, 255, 0.028);
+  --org-bg: var(--page-bg, #111116);
+  --org-card: var(--card-bg, #19191f);
+  --org-text: var(--text-primary, #f5f5f7);
+  --org-muted: var(--text-secondary, #a1a1aa);
+  --org-line: rgba(255, 255, 255, 0.09);
+  --org-field: var(--input-bg, #24242d);
+  --org-accent: #afa9ec;
 }
 
 .admin-organizations-light {
-  --t-bg: #f3f2f9;
-  --t-panel: rgba(255, 255, 255, 0.8);
-  --t-accent: #51478f;
-  --t-ink: #ffffff;
-  --t-dim: rgba(81, 71, 143, 0.68);
-  --t-faint: rgba(81, 71, 143, 0.06);
-  --t-glow: rgba(81, 71, 143, 0.1);
-  --t-border: rgba(81, 71, 143, 0.17);
+  --org-bg: var(--page-bg, #f7f7f8);
+  --org-card: var(--card-bg, #ffffff);
+  --org-text: var(--text-primary, #171717);
+  --org-muted: var(--text-secondary, #737373);
+  --org-line: rgba(23, 23, 23, 0.08);
+  --org-field: var(--input-bg, #f3f4f6);
+  --org-accent: #534ab7;
 }
 
-.admin-organizations-light.admin-organizations-accent-blue {
-  --t-accent: #2865b8;
-  --t-dim: rgba(40, 101, 184, 0.68);
-  --t-faint: rgba(40, 101, 184, 0.06);
-  --t-glow: rgba(40, 101, 184, 0.1);
-  --t-border: rgba(40, 101, 184, 0.17);
+/* Developer / purple accent */
+
+.admin-organizations-accent-purple {
+  --org-accent: #534ab7;
+  --org-accent-bright: #afa9ec;
+  --org-accent-soft: rgba(175, 169, 236, 0.18);
 }
 
-.admin-organizations-light.admin-organizations-accent-green {
-  --t-accent: #167c5b;
-  --t-dim: rgba(22, 124, 91, 0.68);
-  --t-faint: rgba(22, 124, 91, 0.06);
-  --t-glow: rgba(22, 124, 91, 0.1);
-  --t-border: rgba(22, 124, 91, 0.17);
+/* Blue accent */
+
+.admin-organizations-accent-blue {
+  --org-accent: #2865b8;
+  --org-accent-bright: #70a5ff;
+  --org-accent-soft: rgba(112, 165, 255, 0.14);
 }
 
-/* Screen texture */
+/* Player / green accent */
 
-.admin-organizations-page::before {
-  position: absolute;
-  z-index: 0;
-  inset: 0;
-  background-image:
-    linear-gradient(var(--t-border) 1px, transparent 1px),
-    linear-gradient(90deg, var(--t-border) 1px, transparent 1px);
-  background-size: 54px 54px;
-  opacity: 0.07;
-  content: "";
-  pointer-events: none;
+.admin-organizations-accent-green {
+  --org-accent: #1d9e75;
+  --org-accent-bright: #5dcaa5;
+  --org-accent-soft: rgba(93, 202, 165, 0.14);
 }
 
-.admin-organizations-page::after {
-  position: fixed;
-  z-index: 1;
-  inset: 0;
-  background: repeating-linear-gradient(
-    to bottom,
-    rgba(255, 255, 255, 0.012) 0 1px,
-    transparent 1px 4px
-  );
-  content: "";
-  pointer-events: none;
+/* Keep the dark theme's accent colors bright enough to read. */
+
+.admin-organizations-dark.admin-organizations-accent-purple {
+  --org-accent: #afa9ec;
 }
 
-/* Main layout */
+.admin-organizations-dark.admin-organizations-accent-blue {
+  --org-accent: #70a5ff;
+}
+
+.admin-organizations-dark.admin-organizations-accent-green {
+  --org-accent: #5dcaa5;
+}
+
+/* =========================================================
+   MAIN LAYOUT
+========================================================= */
 
 .admin-organizations-main {
-  position: relative;
-  z-index: 2;
-  box-sizing: border-box;
-  width: min(1440px, 100%);
-  min-height: 100vh;
+  width: 100%;
+  max-width: 1180px;
+  min-height: calc(100vh - 76px);
   margin: 0 auto;
-  padding: 126px 56px 70px;
+  padding: 40px 32px 64px;
+  animation: org-fade-in 0.35s ease both;
 }
-
-.admin-organizations-main *,
-.admin-organizations-main *::before,
-.admin-organizations-main *::after {
-  box-sizing: border-box;
-}
-
-/* Header */
 
 .admin-organizations-header {
-  margin-bottom: 52px;
-  animation: admin-org-enter 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 28px;
 }
+
+/* =========================================================
+   HEADER AND PAGE TEXT
+========================================================= */
 
 .admin-organizations-eyebrow {
   display: flex;
   align-items: center;
-  gap: 11px;
-  margin-bottom: 16px;
-  color: var(--t-dim);
-  font-size: 11px;
+  gap: 8px;
+  margin: 0;
+  color: var(--org-accent);
+  font-size: 12px;
   font-weight: 700;
-  letter-spacing: 3px;
+  letter-spacing: 1.5px;
   text-transform: uppercase;
 }
 
 .admin-organizations-eyebrow span {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
+  flex: none;
   border-radius: 50%;
-  background: var(--t-accent);
-  box-shadow: 0 0 12px var(--t-glow);
-  animation: admin-org-pulse 2s ease-in-out infinite;
+  background: var(--org-green-bright);
+  box-shadow: 0 0 0 3px rgba(93, 202, 165, 0.14);
+  animation: org-status-pulse 1.8s ease-in-out infinite;
 }
 
 .admin-organizations-header h1 {
   margin: 0;
-  color: var(--t-accent);
-  font-size: clamp(36px, 5vw, 62px);
+  color: var(--org-text);
+  font-family: var(--org-heavy);
+  font-size: 44px;
   font-weight: 400;
-  letter-spacing: 2px;
-  line-height: 1.12;
-  text-shadow: 0 0 22px var(--t-glow);
-  overflow-wrap: anywhere;
-}
-
-.admin-organizations-header h1 span {
-  color: var(--t-dim);
+  line-height: 1.1;
+  letter-spacing: -0.7px;
 }
 
 .admin-organizations-header p {
-  max-width: 680px;
-  margin: 18px 0 0;
-  color: var(--t-dim);
-  font-size: 14px;
-  line-height: 1.9;
+  max-width: 650px;
+  margin: 5px 0 0;
+  color: var(--org-muted);
+  font-size: 15px;
+  line-height: 1.6;
 }
 
-/* Sections */
+/* =========================================================
+   SECTION HEADINGS
+========================================================= */
 
 .admin-organizations-section {
-  animation: admin-org-enter 0.65s cubic-bezier(0.16, 1, 0.3, 1) both;
-  animation-delay: 0.08s;
-}
-
-.admin-organizations-section + .admin-organizations-section {
-  margin-top: 48px;
+  margin-top: 26px;
 }
 
 .admin-organizations-section-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 24px;
-  margin-bottom: 24px;
-  padding-bottom: 18px;
-  border-bottom: 1px solid var(--t-border);
+  gap: 16px;
+  margin-bottom: 15px;
 }
 
 .admin-organizations-section-heading h2 {
   margin: 0;
-  color: var(--t-accent);
+  color: var(--org-text);
   font-size: 17px;
-  font-weight: 400;
-  letter-spacing: 1.8px;
-  text-transform: uppercase;
+  font-weight: 700;
 }
 
 .admin-organizations-section-heading p {
-  margin: 9px 0 0;
-  color: var(--t-dim);
-  font-size: 12px;
-  line-height: 1.7;
+  margin: 5px 0 0;
+  color: var(--org-muted);
+  font-size: 13px;
+  line-height: 1.5;
 }
 
-/* Count indicator */
+/* =========================================================
+   COUNT BADGES
+========================================================= */
 
 .admin-organizations-count {
   display: inline-flex;
-  flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  min-height: 34px;
-  padding: 0 14px;
-  border: 1px solid var(--t-border);
-  border-radius: 5px;
-  background: var(--t-faint);
-  color: var(--t-accent);
+  flex: none;
+  min-height: 30px;
+  padding: 6px 11px;
+  border: 1px solid var(--org-line);
+  border-radius: 7px;
+  background: var(--org-accent-soft);
+  color: var(--org-accent);
   font-size: 11px;
-  letter-spacing: 0.8px;
-  white-space: nowrap;
-  transition:
-    background 0.25s ease,
-    border-color 0.25s ease,
-    transform 0.25s ease;
+  font-weight: 700;
 }
 
-.admin-organizations-count:hover {
-  transform: translateY(-2px);
-  border-color: var(--t-accent);
-  background: var(--t-glow);
-}
-
-/* Organization grid */
+/* =========================================================
+   ORGANIZATION GRID
+========================================================= */
 
 .admin-organizations-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
+  gap: 16px;
 }
 
-/* Organization cards */
+/* =========================================================
+   ORGANIZATION CARDS
+========================================================= */
 
 .admin-organization-card {
   position: relative;
+  display: flex;
+  flex-direction: column;
   min-width: 0;
-  padding: 25px;
+  padding: 22px 24px;
   overflow: hidden;
-  border: 1px solid var(--t-border);
-  border-radius: 9px;
-  background: var(--t-panel);
-  backdrop-filter: blur(12px);
-  animation: admin-org-popup 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+  border: 1px solid var(--org-line);
+  border-radius: 20px;
+  background: var(--org-card);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.04);
   transition:
-    border-color 0.3s ease,
-    background 0.3s ease,
-    transform 0.3s cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 0.3s ease;
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.2s ease;
+  animation: org-fade-in 0.35s ease both;
 }
 
-.admin-organization-card:nth-child(2) {
-  animation-delay: 0.08s;
-}
-
-.admin-organization-card:nth-child(3) {
-  animation-delay: 0.16s;
-}
-
-.admin-organization-card:nth-child(4) {
-  animation-delay: 0.24s;
-}
-
-.admin-organization-card:nth-child(n + 5) {
-  animation-delay: 0.3s;
+.admin-organization-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--org-accent-bright);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.07);
 }
 
 .admin-organization-card::before {
   position: absolute;
   top: 0;
   left: 0;
-  width: 3px;
-  height: 100%;
-  background: var(--t-accent);
-  opacity: 0.65;
+  width: 100%;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--org-accent-bright),
+    transparent
+  );
+  opacity: 0.7;
   content: "";
-  transition:
-    opacity 0.3s ease,
-    width 0.3s ease;
-}
-
-.admin-organization-card:hover {
-  transform: translateY(-5px);
-  border-color: var(--t-accent);
-  background: var(--t-faint);
-  box-shadow: 0 14px 36px var(--t-glow);
-}
-
-.admin-organization-card:hover::before {
-  width: 4px;
-  opacity: 1;
 }
 
 .admin-organization-card-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
-  margin-bottom: 23px;
+  gap: 12px;
+  margin-bottom: 17px;
 }
 
 .admin-organization-icon {
   display: flex;
-  flex: 0 0 46px;
   align-items: center;
   justify-content: center;
-  width: 46px;
-  height: 46px;
-  border: 1px solid var(--t-border);
-  border-radius: 9px;
-  background: var(--t-faint);
-  color: var(--t-accent);
-  font-size: 21px;
-  font-weight: 700;
-  text-shadow: 0 0 12px var(--t-glow);
-  transition:
-    transform 0.3s ease,
-    background 0.3s ease,
-    box-shadow 0.3s ease;
-}
-
-.admin-organization-card:hover .admin-organization-icon {
-  transform: scale(1.07) rotate(-3deg);
-  background: var(--t-glow);
-  box-shadow: 0 0 18px var(--t-glow);
+  width: 42px;
+  height: 42px;
+  flex: none;
+  border: 1px solid var(--org-line);
+  border-radius: 12px;
+  background: var(--org-accent-soft);
+  color: var(--org-accent);
+  font-size: 19px;
 }
 
 .admin-organization-id {
-  flex: 0 0 auto;
-  padding: 7px 10px;
-  border: 1px solid var(--t-border);
-  border-radius: 5px;
-  background: var(--t-faint);
-  color: var(--t-dim);
+  padding: 6px 9px;
+  border: 1px solid var(--org-line);
+  border-radius: 7px;
+  background: var(--org-field);
+  color: var(--org-muted);
   font-size: 10px;
-  letter-spacing: 1px;
+  font-weight: 600;
 }
 
 .admin-organization-card h3 {
-  margin: 0 0 23px;
-  color: var(--t-accent);
-  font-size: clamp(19px, 2vw, 23px);
-  font-weight: 400;
+  margin: 0 0 17px;
+  color: var(--org-text);
+  font-size: 19px;
+  font-weight: 700;
   line-height: 1.4;
   overflow-wrap: anywhere;
-  text-shadow: 0 0 10px var(--t-glow);
 }
 
-/* Organization statistics */
+/* =========================================================
+   ORGANIZATION STATISTICS
+========================================================= */
 
 .admin-organization-stats {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
-  margin-bottom: 22px;
+  margin-bottom: 17px;
 }
 
 .admin-organization-stats > div {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   min-width: 0;
-  padding: 16px;
-  border: 1px solid var(--t-border);
-  border-radius: 7px;
-  background: var(--t-faint);
-  transition:
-    background 0.25s ease,
-    border-color 0.25s ease,
-    transform 0.25s ease;
+  padding: 15px 16px;
+  overflow: hidden;
+  border: 1px solid var(--org-line);
+  border-radius: 16px;
+  background: var(--org-card);
 }
 
-.admin-organization-stats > div:hover {
-  transform: translateY(-2px);
-  border-color: var(--t-accent);
-  background: var(--t-glow);
+.admin-organization-stats > div::before {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--org-accent-bright),
+    transparent
+  );
+  opacity: 0.65;
+  content: "";
 }
 
 .admin-organization-stats strong {
-  display: block;
-  margin-bottom: 8px;
-  color: var(--t-accent);
-  font-size: 29px;
+  color: var(--org-text);
+  font-family: var(--org-heavy);
+  font-size: 26px;
   font-weight: 400;
+  line-height: 1.2;
   font-variant-numeric: tabular-nums;
 }
 
 .admin-organization-stats span {
-  display: block;
-  color: var(--t-dim);
-  font-size: 10px;
-  letter-spacing: 0.8px;
-  line-height: 1.6;
-  text-transform: uppercase;
+  color: var(--org-muted);
+  font-size: 12px;
+  font-weight: 600;
 }
 
-/* Card footer */
+/* =========================================================
+   ORGANIZATION CARD FOOTER
+========================================================= */
 
 .admin-organization-card-footer {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: 10px;
-  padding-top: 16px;
-  border-top: 1px solid var(--t-border);
-  color: var(--t-dim);
-  font-size: 10px;
-  line-height: 1.7;
+  gap: 8px 14px;
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid var(--org-line);
+  color: var(--org-muted);
+  font-size: 12px;
+  line-height: 1.5;
 }
 
+/* =========================================================
+   INITIAL ADMIN CONTROLS
+========================================================= */
+
 .admin-initial-admin-controls {
-  display: grid;
-  gap: 9px;
-  margin-top: 18px;
-  padding-top: 16px;
-  border-top: 1px solid var(--t-border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 15px;
+  border-top: 1px solid var(--org-line);
 }
 
 .admin-initial-admin-open,
 .admin-initial-admin-actions button {
   width: fit-content;
-  min-height: 38px;
-  padding: 9px 13px;
-  border: 1px solid var(--t-border);
-  border-radius: 5px;
-  background: var(--t-faint);
-  color: var(--t-accent);
-  font: inherit;
-  font-size: 11px;
-  cursor: pointer;
+  min-height: 36px;
+  padding: 8px 13px;
+  border: 1px solid var(--org-line);
+  border-radius: 9px;
+  background: var(--org-accent-soft);
+  color: var(--org-accent);
+  font-size: 12px;
+  font-weight: 700;
+  transition: background 0.15s ease, border-color 0.15s ease;
 }
 
 .admin-initial-admin-open:hover:not(:disabled),
 .admin-initial-admin-actions button:hover:not(:disabled) {
-  background: var(--t-glow);
-}
-
-.admin-initial-admin-open:focus-visible,
-.admin-initial-admin-actions button:focus-visible,
-.admin-initial-admin-form input:focus-visible {
-  outline: 2px solid var(--t-accent);
-  outline-offset: 3px;
+  border-color: var(--org-accent-bright);
+  background: var(--org-accent-soft);
 }
 
 .admin-initial-admin-open:disabled,
 .admin-initial-admin-actions button:disabled {
-  opacity: 0.55;
+  opacity: 0.5;
   cursor: not-allowed;
 }
 
 .admin-initial-admin-form {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 9px;
-  max-width: 380px;
+  max-width: 400px;
 }
 
 .admin-initial-admin-form label {
-  color: var(--t-dim);
-  font-size: 10px;
-  letter-spacing: 0.8px;
-  text-transform: uppercase;
+  color: var(--org-muted);
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .admin-initial-admin-form input {
-  min-height: 39px;
-  padding: 8px 10px;
-  border: 1px solid var(--t-border);
-  border-radius: 5px;
-  background: var(--t-bg);
-  color: var(--t-accent);
-  font: inherit;
-  font-size: 12px;
+  width: 100%;
+  min-height: 40px;
+  padding: 9px 11px;
+  border: 1px solid var(--org-line);
+  border-radius: 9px;
+  outline: none;
+  background: var(--org-field);
+  color: var(--org-text);
+  font-size: 13px;
+}
+
+.admin-initial-admin-form input:focus {
+  border-color: var(--org-accent-bright);
 }
 
 .admin-initial-admin-form p,
 .admin-initial-admin-error,
 .admin-initial-admin-success {
   margin: 0;
-  font-size: 11px;
-  line-height: 1.6;
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .admin-initial-admin-form p {
-  color: var(--t-dim);
+  color: var(--org-muted);
 }
 
 .admin-initial-admin-actions {
@@ -518,83 +471,47 @@
 }
 
 .admin-initial-admin-actions .admin-initial-admin-cancel {
-  background: transparent;
-  color: var(--t-dim);
+  background: var(--org-field);
+  color: var(--org-muted);
 }
 
 .admin-initial-admin-error {
-  color: #e77c8a;
+  color: #dc5d6d;
 }
 
 .admin-initial-admin-success {
-  color: #5dcaa5;
+  color: var(--org-green);
 }
 
 /* =========================================================
-   PENDING MEMBERSHIP REQUESTS
+   MEMBERSHIP REQUESTS
 ========================================================= */
 
 .admin-membership-requests {
   display: grid;
-  gap: 15px;
-  margin-top: 22px;
-  margin-bottom: 55px;
+  gap: 12px;
+  margin-top: 15px;
+  margin-bottom: 36px;
 }
 
-/* Individual request */
-
 .admin-membership-request {
-  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 26px;
+  gap: 22px;
   min-width: 0;
-  padding: 23px 25px;
-  overflow: hidden;
-  border: 1px solid var(--t-border);
-  border-radius: 9px;
-  background: var(--t-panel);
-  backdrop-filter: blur(12px);
-  animation: admin-org-popup 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
-  transition:
-    border-color 0.3s ease,
-    background 0.3s ease,
-    transform 0.3s cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 0.3s ease;
-}
-
-.admin-membership-request:nth-child(2) {
-  animation-delay: 0.08s;
-}
-
-.admin-membership-request:nth-child(3) {
-  animation-delay: 0.16s;
-}
-
-.admin-membership-request:nth-child(4) {
-  animation-delay: 0.24s;
-}
-
-.admin-membership-request::before {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 3px;
-  background: #e6b65c;
-  box-shadow: 0 0 12px rgba(230, 182, 92, 0.2);
-  content: "";
+  padding: 20px 22px;
+  border: 1px solid var(--org-line);
+  border-radius: 16px;
+  background: var(--org-card);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.04);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .admin-membership-request:hover {
-  transform: translateY(-3px);
-  border-color: rgba(230, 182, 92, 0.55);
-  background: rgba(230, 182, 92, 0.045);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.15);
+  border-color: var(--org-accent-bright);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
 }
-
-/* Request information */
 
 .admin-membership-request-info {
   flex: 1;
@@ -602,159 +519,100 @@
 }
 
 .admin-membership-request-info h3 {
-  margin: 0 0 12px;
-  color: var(--t-accent);
-  font-size: 17px;
-  font-weight: 400;
-  letter-spacing: 0.5px;
+  margin: 0 0 9px;
+  color: var(--org-text);
+  font-size: 16px;
+  font-weight: 700;
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
 .admin-membership-request-info p {
-  margin: 6px 0;
-  color: var(--t-dim);
-  font-size: 12px;
-  line-height: 1.7;
+  margin: 5px 0;
+  color: var(--org-muted);
+  font-size: 13px;
+  line-height: 1.55;
   overflow-wrap: anywhere;
 }
 
 .admin-membership-request-info strong {
-  color: var(--t-accent);
-  font-weight: 400;
+  color: var(--org-text);
+  font-weight: 600;
 }
-
-/* Request status */
 
 .admin-membership-request-info > span {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  margin-top: 13px;
+  margin-top: 10px;
   padding: 6px 10px;
-  border: 1px solid rgba(230, 182, 92, 0.25);
-  border-radius: 5px;
-  background: rgba(230, 182, 92, 0.08);
-  color: #e6b65c;
+  border-radius: 7px;
+  background: rgba(34, 197, 94, 0.1);
+  color: var(--org-green);
   font-size: 10px;
-  letter-spacing: 1px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  transition:
-    background 0.25s ease,
-    border-color 0.25s ease;
 }
 
 .admin-membership-request-info > span::before {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  background: currentColor;
-  box-shadow: 0 0 8px currentColor;
+  background: var(--org-green-bright);
+  box-shadow: 0 0 8px rgba(34, 197, 94, 0.45);
   content: "";
 }
-
-/* Request action buttons */
 
 .admin-membership-request-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
-  flex: 0 0 auto;
+  gap: 9px;
+  flex: none;
 }
 
 .admin-membership-request-actions button {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 112px;
-  min-height: 40px;
-  padding: 10px 16px;
-  overflow: hidden;
+  min-width: 100px;
+  min-height: 38px;
+  padding: 9px 14px;
   border: 1px solid transparent;
-  border-radius: 6px;
-  font-family: inherit;
-  font-size: 11px;
+  border-radius: 9px;
+  font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.8px;
-  text-transform: uppercase;
-  cursor: pointer;
-  transition:
-    background 0.25s ease,
-    border-color 0.25s ease,
-    color 0.25s ease,
-    transform 0.25s cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 0.25s ease,
-    opacity 0.25s ease;
+  transition: background 0.15s ease, transform 0.15s ease;
 }
 
 .admin-membership-request-actions button:hover:not(:disabled) {
-  transform: translateY(-2px);
-}
-
-.admin-membership-request-actions button:active:not(:disabled) {
-  transform: scale(0.97);
-}
-
-.admin-membership-request-actions button:focus-visible {
-  outline: 2px solid var(--t-accent);
-  outline-offset: 4px;
+  transform: translateY(-1px);
 }
 
 .admin-membership-request-actions button:disabled {
-  opacity: 0.45;
+  opacity: 0.5;
   cursor: not-allowed;
 }
 
-/* Approve */
-
 .admin-membership-approve {
-  border-color: rgba(55, 190, 137, 0.4) !important;
-  background: rgba(55, 190, 137, 0.12);
-  color: #5dcaa5;
+  border-color: rgba(29, 158, 117, 0.2) !important;
+  background: rgba(29, 158, 117, 0.1);
+  color: var(--org-green);
 }
 
 .admin-membership-approve:hover:not(:disabled) {
-  border-color: #5dcaa5 !important;
-  background: #20a878;
-  color: #ffffff;
-  box-shadow: 0 5px 18px rgba(32, 168, 120, 0.22);
+  background: rgba(29, 158, 117, 0.18);
 }
 
-/* Reject */
-
 .admin-membership-reject {
-  border-color: rgba(224, 82, 100, 0.35) !important;
-  background: rgba(224, 82, 100, 0.07);
-  color: #e77c8a;
+  border-color: rgba(220, 93, 109, 0.2) !important;
+  background: rgba(220, 93, 109, 0.08);
+  color: #dc5d6d;
 }
 
 .admin-membership-reject:hover:not(:disabled) {
-  border-color: #e77c8a !important;
-  background: rgba(224, 82, 100, 0.17);
-  color: #ff9aa6;
-  box-shadow: 0 5px 18px rgba(224, 82, 100, 0.12);
-}
-
-/* Light theme request cards */
-
-.admin-organizations-light .admin-membership-request {
-  background: rgba(255, 255, 255, 0.82);
-  box-shadow: 0 5px 20px rgba(50, 40, 100, 0.035);
-}
-
-.admin-organizations-light .admin-membership-request:hover {
-  background: #ffffff;
-  box-shadow: 0 10px 28px rgba(50, 40, 100, 0.09);
-}
-
-.admin-organizations-light .admin-membership-request-info h3,
-.admin-organizations-light .admin-membership-request-info strong {
-  color: var(--t-accent);
+  background: rgba(220, 93, 109, 0.15);
 }
 
 /* =========================================================
-   LOADING / EMPTY / ERROR STATES
+   LOADING, EMPTY AND ERROR STATES
 ========================================================= */
 
 .admin-organizations-state {
@@ -762,73 +620,67 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 13px;
-  min-height: 230px;
-  padding: 40px 24px;
-  border: 1px dashed var(--t-border);
-  border-radius: 9px;
-  background: var(--t-panel);
-  color: var(--t-dim);
+  gap: 12px;
+  min-height: 210px;
+  padding: 32px 24px;
+  border: 1px solid var(--org-line);
+  border-radius: 20px;
+  background: var(--org-card);
+  color: var(--org-muted);
   font-size: 13px;
-  line-height: 1.8;
+  line-height: 1.6;
   text-align: center;
-  animation: admin-org-popup 0.45s ease both;
 }
 
 .admin-organizations-state strong {
-  color: var(--t-accent);
+  color: var(--org-text);
   font-size: 17px;
-  font-weight: 400;
+  font-weight: 700;
 }
 
 .admin-organizations-state p {
   max-width: 420px;
   margin: 0;
-  font-size: 12px;
+  color: var(--org-muted);
 }
 
 .admin-organizations-loader {
-  width: 30px;
-  height: 30px;
-  border: 2px solid var(--t-border);
-  border-top-color: var(--t-accent);
+  width: 28px;
+  height: 28px;
+  border: 3px solid var(--org-line);
+  border-top-color: var(--org-accent-bright);
   border-radius: 50%;
-  animation: admin-org-spin 0.8s linear infinite;
+  animation: org-spin 0.8s linear infinite;
 }
 
 .admin-organizations-empty-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 58px;
-  height: 58px;
-  margin-bottom: 3px;
-  border: 1px solid var(--t-border);
-  border-radius: 12px;
-  background: var(--t-faint);
-  color: var(--t-accent);
-  animation: admin-org-float 3s ease-in-out infinite;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: var(--org-accent-soft);
+  color: var(--org-accent);
 }
 
 .admin-organizations-empty-icon svg {
-  width: 29px;
-  height: 29px;
+  width: 25px;
+  height: 25px;
 }
 
 .admin-organizations-error {
-  padding: 20px 22px;
-  border: 1px solid rgba(235, 105, 120, 0.4);
-  border-radius: 7px;
-  background: rgba(235, 105, 120, 0.07);
-  color: #e78b9a;
+  padding: 17px 19px;
+  border: 1px solid rgba(220, 93, 109, 0.2);
+  border-radius: 12px;
+  background: rgba(220, 93, 109, 0.07);
+  color: #dc5d6d;
   font-size: 13px;
-  line-height: 1.8;
-  animation: admin-org-popup 0.4s ease both;
+  line-height: 1.6;
 }
 
 .admin-organizations-error strong {
   display: block;
-  margin-bottom: 5px;
+  margin-bottom: 4px;
 }
 
 .admin-organizations-error p {
@@ -836,13 +688,23 @@
 }
 
 /* =========================================================
+   FOCUS AND ACCESSIBILITY
+========================================================= */
+
+.admin-organizations-page button:focus-visible,
+.admin-organizations-page input:focus-visible {
+  outline: 2px solid var(--org-accent-bright);
+  outline-offset: 3px;
+}
+
+/* =========================================================
    ANIMATIONS
 ========================================================= */
 
-@keyframes admin-org-enter {
+@keyframes org-fade-in {
   from {
     opacity: 0;
-    transform: translateY(18px);
+    transform: translateY(8px);
   }
 
   to {
@@ -851,107 +713,59 @@
   }
 }
 
-/* Popup entrance */
-
-@keyframes admin-org-popup {
-  from {
-    opacity: 0;
-    transform: translateY(14px) scale(0.97);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-/* Popup exit â€” use when the component stays mounted
-   long enough for the animation to finish. */
-
-@keyframes admin-org-popup-exit {
-  from {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-
-  to {
-    opacity: 0;
-    transform: translateY(8px) scale(0.97);
-  }
-}
-
-@keyframes admin-org-spin {
+@keyframes org-spin {
   to {
     transform: rotate(360deg);
   }
 }
 
-@keyframes admin-org-pulse {
+@keyframes org-status-pulse {
   0%, 100% {
     opacity: 1;
-    box-shadow: 0 0 12px var(--t-glow);
+    transform: scale(1);
   }
 
   50% {
-    opacity: 0.55;
-    box-shadow: 0 0 4px var(--t-glow);
-  }
-}
-
-@keyframes admin-org-float {
-  0%, 100% {
-    transform: translateY(0);
-  }
-
-  50% {
-    transform: translateY(-4px);
+    opacity: 0.5;
+    transform: scale(0.75);
   }
 }
 
 /* =========================================================
-   RESPONSIVE DESIGN
+   RESPONSIVE LAYOUT
 ========================================================= */
 
 @media (max-width: 1000px) {
   .admin-organizations-main {
-    padding-right: 32px;
-    padding-left: 32px;
+    padding-right: 24px;
+    padding-left: 24px;
   }
 
   .admin-organizations-grid {
-    gap: 15px;
-  }
-
-  .admin-organization-card {
-    padding: 20px;
-  }
-
-  .admin-membership-request {
-    gap: 18px;
-    padding: 20px;
-  }
-
-  .admin-membership-request-actions button {
-    min-width: 96px;
+    gap: 12px;
   }
 }
 
 @media (max-width: 768px) {
   .admin-organizations-main {
-    padding-top: 100px;
+    width: calc(100% - 76px);
+    min-height: 100vh;
+    margin: 0 0 0 76px;
+    padding: 32px 20px 48px;
   }
 
   .admin-organizations-header h1 {
-    font-size: clamp(32px, 6vw, 46px);
+    font-size: 34px;
   }
 
   .admin-organizations-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .admin-membership-request {
     align-items: stretch;
     flex-direction: column;
+    gap: 16px;
   }
 
   .admin-membership-request-actions {
@@ -965,34 +779,35 @@
 
 @media (max-width: 600px) {
   .admin-organizations-main {
-    padding: 94px 16px 36px;
+    width: calc(100% - 64px);
+    margin-left: 64px;
+    padding: 26px 14px 36px;
   }
 
   .admin-organizations-header {
-    margin-bottom: 38px;
+    margin-bottom: 22px;
   }
 
   .admin-organizations-header h1 {
-    font-size: 34px;
-    letter-spacing: 1px;
+    font-size: 30px;
   }
 
   .admin-organizations-header p {
-    font-size: 12px;
+    font-size: 13px;
   }
 
   .admin-organizations-section-heading {
     align-items: flex-start;
     flex-direction: column;
-    gap: 13px;
-  }
-
-  .admin-organizations-section-heading h2 {
-    font-size: 15px;
+    gap: 9px;
   }
 
   .admin-organization-card {
     padding: 18px;
+  }
+
+  .admin-organization-card h3 {
+    font-size: 17px;
   }
 
   .admin-organization-stats {
@@ -1000,50 +815,34 @@
   }
 
   .admin-organization-stats > div {
-    padding: 11px;
+    padding: 12px;
   }
 
   .admin-organization-stats strong {
-    font-size: 24px;
+    font-size: 23px;
   }
 
   .admin-organization-stats span {
-    font-size: 9px;
-  }
-
-  .admin-organization-card-footer {
-    font-size: 9px;
-  }
-
-  .admin-membership-request {
-    padding: 18px;
-  }
-
-  .admin-membership-request-info h3 {
-    font-size: 15px;
-  }
-
-  .admin-membership-request-info p {
     font-size: 11px;
   }
 
-  .admin-membership-request-actions {
-    gap: 8px;
+  .admin-membership-request {
+    padding: 17px;
   }
 
   .admin-membership-request-actions button {
     min-width: 0;
-    min-height: 42px;
-    padding: 10px 8px;
-    font-size: 10px;
-  }
-
-  .admin-membership-requests {
-    margin-bottom: 38px;
+    padding: 9px 8px;
+    font-size: 11px;
   }
 }
 
 @media (max-width: 380px) {
+  .admin-organizations-main {
+    padding-right: 11px;
+    padding-left: 11px;
+  }
+
   .admin-membership-request-actions {
     flex-direction: column;
   }
@@ -1051,20 +850,14 @@
   .admin-membership-request-actions button {
     width: 100%;
   }
-
-  .admin-organization-stats {
-    grid-template-columns: 1fr 1fr;
-  }
 }
-
-/* Accessibility */
 
 @media (prefers-reduced-motion: reduce) {
   .admin-organizations-page *,
   .admin-organizations-page *::before,
   .admin-organizations-page *::after {
-    animation: none !important;
-    transition: none !important;
-    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

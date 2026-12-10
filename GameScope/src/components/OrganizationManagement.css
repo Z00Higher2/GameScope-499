@@ -1,0 +1,335 @@
+
+/* =========================================================
+   GAMESCOPE — ORGANIZATION MANAGEMENT
+   HUD / ADMIN CONTROL CENTER
+   Dynamic Accent Color + Dark Mode + Responsive Layout
+========================================================= */
+
+/* =========================================================
+   THEME VARIABLES
+========================================================= */
+
+.organization-management-page {
+  --org-bg: #f4f5fb;
+  --org-card: rgba(255, 255, 255, 0.88);
+  --org-card-solid: #ffffff;
+  --org-soft: #f7f7fc;
+  --org-hover: #f0edff;
+
+  --org-text: #171725;
+  --org-muted: #73758a;
+  --org-line: rgba(111, 91, 190, 0.12);
+
+  --org-purple: var(--accent-color, #8b5cf6);
+  --org-indigo: var(--accent-hover, #7c3aed);
+  --org-purple-soft: var(
+    --accent-soft,
+    rgba(139, 92, 246, 0.12)
+  );
+  --org-accent-glow: var(
+    --accent-glow,
+    rgba(139, 92, 246, 0.25)
+  );
+
+  --org-shadow: 0 12px 36px rgba(39, 29, 88, 0.055);
+
+  position: relative;
+  isolation: isolate;
+  min-height: 100vh;
+  width: 100%;
+  overflow: hidden;
+  box-sizing: border-box;
+  padding-top: 76px;
+
+  background:
+    radial-gradient(
+      ellipse at 8% 4%,
+      color-mix(in srgb, var(--org-purple) 9%, transparent),
+      transparent 35%
+    ),
+    radial-gradient(
+      ellipse at 95% 30%,
+      color-mix(in srgb, var(--org-indigo) 7%, transparent),
+      transparent 34%
+    ),
+    var(--org-bg);
+
+  color: var(--org-text);
+
+  transition:
+    background 0.35s ease,
+    color 0.35s ease;
+}
+
+.organization-management-page *,
+.organization-management-page *::before,
+.organization-management-page *::after {
+  box-sizing: border-box;
+}
+
+.organization-management-page button {
+  font-family: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* =========================================================
+   DARK MODE
+========================================================= */
+
+.organization-management-page.organization-management-dark {
+  --org-bg: #09090f;
+  --org-card: rgba(18, 18, 29, 0.88);
+  --org-card-solid: #12121d;
+  --org-soft: #171724;
+  --org-hover: #201c35;
+
+  --org-text: #f2f0ff;
+  --org-muted: #a0a0b7;
+  --org-line: rgba(164, 143, 255, 0.14);
+
+  --org-shadow: 0 16px 42px rgba(0, 0, 0, 0.19);
+}
+
+/* =========================================================
+   TAB NAVIGATION
+========================================================= */
+
+.organization-management-tabs {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+
+  width: min(1320px, calc(100% - 96px));
+  margin: 0 auto;
+  padding: 22px 0 17px;
+
+  border-bottom: 1px solid var(--org-line);
+
+  animation: org-rise-in 0.55s ease both;
+}
+
+.organization-management-tabs::before {
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+
+  width: 100%;
+  height: 1px;
+
+  content: "";
+
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--org-purple),
+    var(--org-indigo),
+    transparent
+  );
+
+  opacity: 0.5;
+}
+
+.organization-management-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+
+  min-height: 43px;
+  padding: 10px 17px;
+
+  border: 1px solid transparent;
+  border-radius: 10px;
+
+  background: transparent;
+  color: var(--org-muted);
+
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: 0.2px;
+
+  cursor: pointer;
+
+  transition:
+    transform 0.22s ease,
+    background 0.22s ease,
+    color 0.22s ease,
+    border-color 0.22s ease,
+    box-shadow 0.22s ease;
+}
+
+.organization-management-tab:hover {
+  background: var(--org-hover);
+  color: var(--org-text);
+  transform: translateY(-1px);
+}
+
+.organization-management-tab.active {
+  border-color: color-mix(
+    in srgb,
+    var(--org-purple) 28%,
+    transparent
+  );
+
+  background: var(--org-purple-soft);
+  color: var(--org-purple);
+
+  box-shadow: 0 5px 18px
+    color-mix(in srgb, var(--org-purple) 9%, transparent);
+}
+
+.organization-management-tab-indicator {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+
+  border-radius: 50%;
+
+  background: currentColor;
+  opacity: 0.5;
+}
+
+.organization-management-tab.active
+  .organization-management-tab-indicator {
+  opacity: 1;
+
+  box-shadow: 0 0 11px
+    color-mix(in srgb, var(--org-purple) 65%, transparent);
+}
+
+/* =========================================================
+   CONTENT AREA
+========================================================= */
+
+.organization-management-content {
+  position: relative;
+  width: 100%;
+  min-height: calc(100vh - 76px);
+
+  animation: org-page-enter 0.55s ease both;
+}
+
+/* =========================================================
+   INTERACTION AND ACCESSIBILITY
+========================================================= */
+
+.organization-management-tab:focus-visible {
+  outline: 2px solid var(--org-purple);
+  outline-offset: 3px;
+}
+
+.organization-management-tab:active {
+  transform: scale(0.97);
+}
+
+/* =========================================================
+   ANIMATIONS
+========================================================= */
+
+@keyframes org-page-enter {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes org-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* =========================================================
+   RESPONSIVE LAYOUT
+========================================================= */
+
+@media (max-width: 1450px) {
+  .organization-management-tabs {
+    width: calc(100% - 260px);
+  }
+}
+
+@media (max-width: 1100px) {
+  .organization-management-tabs {
+    width: calc(100% - 210px);
+  }
+}
+
+/* Mobile navbar is a sidebar, not a fixed top bar. */
+@media (max-width: 768px) {
+  .organization-management-page {
+    padding-top: 0;
+  }
+
+  .organization-management-tabs {
+    width: calc(100% - 76px);
+    margin-left: 76px;
+    margin-right: 0;
+    padding: 18px 18px 14px;
+    gap: 6px;
+  }
+
+  .organization-management-tab {
+    flex: 1;
+    min-width: 0;
+    padding: 10px 8px;
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 600px) {
+  .organization-management-tabs {
+    width: calc(100% - 64px);
+    margin-left: 64px;
+    padding: 15px 12px 12px;
+    gap: 5px;
+  }
+
+  .organization-management-tab {
+    gap: 6px;
+    padding: 10px 6px;
+    font-size: 10px;
+  }
+
+  .organization-management-tab-indicator {
+    width: 6px;
+    height: 6px;
+    flex-basis: 6px;
+  }
+}
+
+@media (max-width: 380px) {
+  .organization-management-tabs {
+    padding-right: 8px;
+    padding-left: 8px;
+  }
+
+  .organization-management-tab {
+    font-size: 9px;
+  }
+}
+
+/* =========================================================
+   REDUCED MOTION
+========================================================= */
+
+@media (prefers-reduced-motion: reduce) {
+  .organization-management-page *,
+  .organization-management-page *::before,
+  .organization-management-page *::after {
+    animation: none !important;
+    scroll-behavior: auto !important;
+    transition: none !important;
+  }
+}

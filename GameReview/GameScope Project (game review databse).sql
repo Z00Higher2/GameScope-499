@@ -920,20 +920,3 @@ SELECT * FROM organization_creation_requests;
 SELECT * FROM organization_memberships;
 SELECT * FROM organization_games;
 SELECT * FROM organization_admin_events;
-
-
-SELECT
-    user_id,
-    organization_id,
-    membership_role,
-    affiliation_status,
-    removed_at
-FROM organization_memberships
-WHERE organization_id = (
-    SELECT organization_id
-    FROM organizations
-    WHERE organization_name = 'New Player Game Studio'
-);
-
-SHOW COLUMNS FROM organization_admin_events
-LIKE 'event_type';

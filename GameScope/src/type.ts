@@ -1,4 +1,3 @@
-
 export type Page =
   | "player"
   | "dashboard"
@@ -15,7 +14,8 @@ export type Page =
   | "reset-password"
   | "compare"
   | "admin-organizations"
-  | "organization-admin";
+  | "organization-admin"
+  | "organization-management";
 
 export type Mode = "player" | "developer" | "admin";
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   BarChart,
   Bar,
@@ -139,14 +139,42 @@ function Analytics({
   isOrganizationAdmin = false,
   organizationAdminAccessError = "",
 }: AnalyticsProps) {
-  const [tab, setTab] = useState<AnalyticsTab>(initialTab);
-  const [topicView, setTopicView] = useState<"complaints" | "praise">(
-    "complaints"
-  );
+ const [tab, setTab] = useState<AnalyticsTab>(() => {
+  const savedTab = sessionStorage.getItem("gamescope-analytics-tab");
+  const validTabs: AnalyticsTab[] = [
+    "overview",
+    "issues",
+    "patches",
+    "compare",
+  ];
 
-  useEffect(() => {
+  return savedTab && validTabs.includes(savedTab as AnalyticsTab)
+    ? (savedTab as AnalyticsTab)
+    : initialTab;
+});
+
+const [topicView, setTopicView] = useState<"complaints" | "praise">(() => {
+  const savedView = sessionStorage.getItem("gamescope-analytics-topic-view");
+
+  return savedView === "praise" ? "praise" : "complaints";
+});
+
+useEffect(() => {
+  sessionStorage.setItem("gamescope-analytics-tab", tab);
+}, [tab]);
+
+useEffect(() => {
+  sessionStorage.setItem("gamescope-analytics-topic-view", topicView);
+}, [topicView]);
+
+const previousInitialTab = useRef(initialTab);
+
+useEffect(() => {
+  if (previousInitialTab.current !== initialTab) {
+    previousInitialTab.current = initialTab;
     setTab(initialTab);
-  }, [initialTab]);
+  }
+}, [initialTab]);
 
   const hasGame = analyzed && Boolean(analysis);
   const isDeveloper = mode === "developer";
