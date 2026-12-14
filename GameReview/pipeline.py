@@ -953,6 +953,7 @@ def save_updates(game_id, updates):
         connection.close()
 
 
+
 def load_updates(game_id):
     """Stored announcements for a game, oldest first."""
 
@@ -972,7 +973,8 @@ def load_updates(game_id):
             FROM game_updates
             WHERE game_id = %s
             ORDER BY posted_at
-            """
+            """,
+            (game_id,)
         )
 
         rows = cursor.fetchall()
