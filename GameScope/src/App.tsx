@@ -802,15 +802,21 @@ function App() {
     });
   };
 
-  const handleLogoClick = () => {
-    setCurrentPage(mode === "developer" ? "dashboard" : "player");
 
-    window.scrollTo({
-      top: 0,
-      left: 0,
-      behavior: "smooth",
-    });
-  };
+const handleLogoClick = () => {
+  setShowIntro(true);
+
+  sessionStorage.setItem(
+    "gamescope-show-intro",
+    "true"
+  );
+
+  window.scrollTo({
+    top: 0,
+    left: 0,
+    behavior: "smooth",
+  });
+};
 
   // Settings > Exit guest mode: back to the landing page
   const handleExitGuest = () => {
