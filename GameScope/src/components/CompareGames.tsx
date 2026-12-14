@@ -492,36 +492,20 @@ function CompareGames({
       <Navbar {...sharedNavbarProps} />
 
       <main className="compare-main">
-        <section className="compare-hero">
-          <div className="compare-eyebrow">
-            <span className="compare-eyebrow-dot" />
-            PLAYER INTELLIGENCE
-          </div>
+        <header className="compare-hero">
+          <p className="compare-eyebrow">COMPARE</p>
 
-          <h1>
-            Two games.
-            <br />
-            <span>One clear choice.</span>
-          </h1>
+          <h1>Compare two games</h1>
 
-          <p>
-            Compare real player feedback, recommendations, and recurring
-            complaints before you decide what to play.
+          <p className="compare-subtitle">
+            See how Steam players rate two games, and what they complain
+            about, before you pick one.
           </p>
-        </section>
+        </header>
 
         <section className="compare-builder">
           <div className="compare-builder-heading">
-            <div>
-              <span className="compare-section-kicker">
-                BUILD YOUR MATCHUP
-              </span>
-              <h2>Choose your games</h2>
-            </div>
-
-            <span className="compare-step-label">
-              01 / SELECT
-            </span>
+            <h2>Pick two games</h2>
           </div>
 
           <div className="compare-game-slots">
@@ -544,7 +528,7 @@ function CompareGames({
 
                     <div className="compare-selected-info">
                       <strong>{game.name}</strong>
-                      <span>Steam App ID: {game.appId}</span>
+                      <span>App ID {game.appId}</span>
 
                       <button
                         type="button"
@@ -586,9 +570,8 @@ function CompareGames({
                         ?.focus();
                     }}
                   >
-                    <span className="compare-plus">+</span>
                     <strong>Add a game</strong>
-                    <span>Search Steam's catalog</span>
+                    <span>Search Steam below</span>
                   </button>
                 )}
               </div>
@@ -615,7 +598,7 @@ function CompareGames({
                 onChange={(event) =>
                   setSearch(event.target.value)
                 }
-                placeholder="Search by game title..."
+                placeholder="Search by game title"
                 autoComplete="off"
               />
 
@@ -648,7 +631,7 @@ function CompareGames({
 
                     <span className="compare-result-name">
                       <strong>{game.name}</strong>
-                      <small>App ID: {game.appId}</small>
+                      <small>App ID {game.appId}</small>
                     </span>
 
                     <span className="compare-result-add">
@@ -708,10 +691,7 @@ function CompareGames({
                 Analyzing both games...
               </>
             ) : (
-              <>
-                Compare games
-                <span aria-hidden="true">→</span>
-              </>
+              "Compare games"
             )}
           </button>
 
@@ -726,16 +706,7 @@ function CompareGames({
             ref={resultsRef}
           >
             <div className="compare-results-heading">
-              <div>
-                <span className="compare-section-kicker">
-                  YOUR MATCHUP
-                </span>
-                <h2>The side-by-side</h2>
-              </div>
-
-              <span className="compare-step-label">
-                02 / RESULTS
-              </span>
+              <h2>Side by side</h2>
             </div>
 
             <div className="compare-result-cards">

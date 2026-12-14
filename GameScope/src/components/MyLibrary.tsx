@@ -385,55 +385,33 @@ function MyLibrary({
       {navbar}
 
       <section className="library-content">
-        {/* Hero section */}
-        <div className="library-header">
+        {/* Header */}
+        <header className="library-header">
           <div className="library-header-copy">
-            <div className="library-title-label">
-              <span className="library-eyebrow">
-                PLAYER COLLECTION
-              </span>
+            <p className="library-eyebrow">MY LIBRARY</p>
 
-              <span className="library-demo-badge">
-                STEAM LIBRARY
-              </span>
-            </div>
+            <h1>Your Steam games</h1>
 
-            <h1>
-              Your Gaming <span>Universe.</span>
-            </h1>
-
-            <p>
-              Your collection, your achievements, and every hour
-              of your gaming journey.
+            <p className="library-subtitle">
+              Everything you own on Steam, with your playtime.
             </p>
-
-            <div className="library-connection-status">
-              <span
-                className="connection-indicator"
-                style={{
-                  background: steamConnected
-                    ? "#20a878"
-                    : "#999",
-                }}
-              />
-
-              {steamConnected
-                ? "Steam Account Connected"
-                : "Steam Account Not Connected"}
-            </div>
           </div>
 
-          <div className="library-hero-decoration">
-            <div className="library-hero-icon">
-              🎮
-            </div>
+          <div
+            className={`library-connection-status ${
+              steamConnected ? "is-connected" : ""
+            }`}
+          >
+            <span
+              className="connection-indicator"
+              aria-hidden="true"
+            />
 
-            <div className="library-hero-caption">
-              <span>YOUR COLLECTION</span>
-              <strong>GAME ON.</strong>
-            </div>
+            {steamConnected
+              ? "Steam connected"
+              : "Steam not connected"}
           </div>
-        </div>
+        </header>
 
         {/* Steam account not connected */}
         {!steamConnected && (
@@ -462,7 +440,7 @@ function MyLibrary({
             <div className="library-stats">
               <div className="library-stat-card">
                 <span className="stat-label">
-                  GAMES OWNED
+                  Games owned
                 </span>
 
                 <h2>
@@ -471,12 +449,12 @@ function MyLibrary({
                     : totalGames.toLocaleString()}
                 </h2>
 
-                <p>Your Steam collection</p>
+                <p>On Steam</p>
               </div>
 
               <div className="library-stat-card">
                 <span className="stat-label">
-                  TOTAL PLAYTIME
+                  Total playtime
                 </span>
 
                 <h2>
@@ -485,19 +463,19 @@ function MyLibrary({
                     : `${formattedPlaytime} hrs`}
                 </h2>
 
-                <p>Time spent gaming</p>
+                <p>Across every game</p>
               </div>
 
               <div className="library-stat-card">
                 <span className="stat-label">
-                  RECENTLY PLAYED
+                  Recently played
                 </span>
 
                 <h2>
                   {loading ? "—" : recentlyPlayed}
                 </h2>
 
-                <p>Played within the last 14 days</p>
+                <p>Games played in the last 14 days</p>
               </div>
             </div>
 
@@ -505,26 +483,33 @@ function MyLibrary({
             <div className="library-games-section">
               <div className="library-games-heading">
                 <div>
-                  <h2>Your Games</h2>
+                  <h2>Games</h2>
 
                   <p>
-                    Browse and analyze games in your collection.
+                    Pick one to analyze its Steam reviews.
                   </p>
                 </div>
 
-                <div className="library-search">
-                  <span>⌕</span>
+                <label className="library-search">
+                  <svg
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <circle cx="11" cy="11" r="7" />
+                    <path d="m20 20-3.5-3.5" />
+                  </svg>
 
                   <input
                     type="text"
-                    placeholder="Search your games..."
+                    placeholder="Search your games"
+                    aria-label="Search your games"
                     value={searchTerm}
                     onChange={(event) =>
                       setSearchTerm(event.target.value)
                     }
                     disabled={loading}
                   />
-                </div>
+                </label>
               </div>
 
               {/* Refresh row */}
@@ -543,7 +528,7 @@ function MyLibrary({
                 >
                   {refreshing
                     ? "Refreshing..."
-                    : "Refresh Library"}
+                    : "Refresh library"}
                 </button>
               </div>
 
@@ -656,7 +641,7 @@ function MyLibrary({
                                 onAnalyzeGame(game.appId, game.name)
                               }
                             >
-                              Analyze Game
+                              Analyze
                             </button>
                           </div>
                         </div>

@@ -385,136 +385,118 @@ const handleRefreshGames = async () => {
       />
 
       <section className="my-games-content">
-        {/* HERO SECTION */}
+        {/* HEADER */}
 
-        <div className="my-games-header">
+        <header className="my-games-header">
           <div className="my-games-header-copy">
-            <span className="my-games-eyebrow">
-              DEVELOPER WORKSPACE
-            </span>
+            <p className="my-games-eyebrow">MY GAMES</p>
 
-            <h1>
-              Manage Your <span>Games.</span>
-            </h1>
+            <h1>Your studio's games</h1>
 
-            <p>
-              Your organization's game portfolio, all in one place.
-              Manage your titles and explore their player feedback.
+            <p className="my-games-subtitle">
+              Add your organization's Steam games, then open any
+              verified game to see its player feedback.
             </p>
+          </div>
 
-            <div className="my-games-account">
-              <span className="my-games-status-dot" />
-              Organization workspace
+          <div className="my-games-company-profile">
+            <div className="my-games-company-logo" aria-hidden="true">
+              {selectedOrganization
+                ? selectedOrganization.organization_name.charAt(0).toUpperCase()
+                : "?"}
             </div>
-          </div>
 
-          <div className="my-games-hero-decoration">
-            <div className="my-games-hero-icon">🎮</div>
-            <span>YOUR STUDIO</span>
-            <strong>GAME ON.</strong>
-          </div>
-        </div>
-
-        {/* COMPANY PROFILE */}
-
-       <div className="my-games-company-profile">
             <div className="my-games-company-brand">
-              <div className="my-games-company-logo">
+              <span
+                className={`my-games-company-status ${
+                  selectedOrganization ? "is-verified" : ""
+                }`}
+              >
+                <span className="my-games-status-dot" aria-hidden="true" />
                 {selectedOrganization
-                  ? selectedOrganization.organization_name.charAt(0).toUpperCase()
-                  : "?"}
-              </div>
-
-              <div>
-                <span>VERIFIED ORGANIZATION</span>
-                <h2>
-                  {selectedOrganization
-                    ? selectedOrganization.organization_name
-                    : "No Organization"}
-                </h2>
-                <p>
-                  {selectedOrganization
-                    ? selectedOrganization.membership_role === "admin"
-                      ? "Organization Administrator"
-                      : "Organization Member"
-                    : "No verified organization membership"}
-                </p>
-              </div>
-            </div>
-
-            <div className="my-games-company-description">
-              <p>
-                {selectedOrganization
-                  ? `Manage games associated with ${selectedOrganization.organization_name}.`
-                  : "Your organization profile will appear here once your membership has been verified."}
-              </p>
-
-              <span className="my-games-demo-label">
-                {selectedOrganization
-                  ? "ORGANIZATION VERIFIED"
+                  ? "VERIFIED ORGANIZATION"
                   : "VERIFICATION REQUIRED"}
               </span>
+
+              <strong>
+                {selectedOrganization
+                  ? selectedOrganization.organization_name
+                  : "No organization yet"}
+              </strong>
+
+              <small>
+                {selectedOrganization
+                  ? selectedOrganization.membership_role === "admin"
+                    ? "Organization admin"
+                    : "Organization member"
+                  : "A GameScope admin verifies new members"}
+              </small>
             </div>
           </div>
+        </header>
 
         {/* ORGANIZATION STATISTICS */}
 
         <div className="my-games-stats">
-            <div className="my-games-stat-card">
-              <span>TOTAL GAMES</span>
-              <strong>{games.length}</strong>
-              <p>Games across your organizations</p>
-            </div>
-
-            <div className="my-games-stat-card">
-              <span>VERIFIED GAMES</span>
-              <strong>
-                {games.filter((game) => game.status === "verified").length}
-              </strong>
-              <p>Approved by GameScope</p>
-            </div>
-
-            <div className="my-games-stat-card">
-              <span>PENDING APPROVAL</span>
-              <strong>
-                {games.filter((game) => game.status === "pending").length}
-              </strong>
-              <p>Awaiting administrator review</p>
-            </div>
+          <div className="my-games-stat-card">
+            <span>Total games</span>
+            <strong>{games.length}</strong>
+            <p>Across your organizations</p>
           </div>
+
+          <div className="my-games-stat-card">
+            <span>Verified</span>
+            <strong>
+              {games.filter((game) => game.status === "verified").length}
+            </strong>
+            <p>Approved by GameScope</p>
+          </div>
+
+          <div className="my-games-stat-card">
+            <span>Waiting for approval</span>
+            <strong>
+              {games.filter((game) => game.status === "pending").length}
+            </strong>
+            <p>Reviewed by a GameScope admin</p>
+          </div>
+        </div>
 
         {/* GAME PORTFOLIO */}
 
         <div className="my-games-section">
           <div className="my-games-section-heading">
             <div>
-              <h2>Your Game Portfolio</h2>
+              <h2>Games</h2>
               <p>
-                Manage the games associated with your organization.
+                Only verified games can be opened.
               </p>
             </div>
 
             <div className="my-games-actions">
-              <div className="my-games-search">
-                <span>⌕</span>
+              <label className="my-games-search">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="11" cy="11" r="7" />
+                  <path d="m20 20-3.5-3.5" />
+                </svg>
 
                 <input
                   type="text"
-                  placeholder="Search your games..."
+                  placeholder="Search your games"
+                  aria-label="Search your games"
                   value={searchTerm}
                   onChange={(event) =>
                     setSearchTerm(event.target.value)
                   }
                 />
-              </div>
-                
+              </label>
+
               <button
                 type="button"
-                className="my-games-add-button"
+                className="my-games-add-button my-games-secondary-button"
                 onClick={handleRefreshGames}
                 disabled={loadingGames}
               >
-                {loadingGames ? "Refreshing..." : "↻ Refresh"}
+                {loadingGames ? "Refreshing..." : "Refresh"}
               </button>
 
               <button
@@ -523,15 +505,14 @@ const handleRefreshGames = async () => {
                 onClick={openAddGameModal}
                 disabled={memberships.length === 0}
               >
-                + Add Game
+                Add a game
               </button>
             </div>
           </div>
 
           {memberships.length === 0 && (
               <div className="my-games-empty">
-                <div className="my-games-empty-icon">🏢</div>
-                <h3>No Verified Organization</h3>
+                <h3>No verified organization</h3>
                 <p>
                   Your organization membership must be verified by a GameScope
                   administrator before you can register games.
@@ -543,14 +524,12 @@ const handleRefreshGames = async () => {
 
               {loadingGames ? (
                 <div className="my-games-empty">
-                    <div className="my-games-empty-icon">⏳</div>
-                    <h3>Loading Your Portfolio</h3>
-                    <p>Retrieving games from your organization...</p>
+                    <h3>Loading your games</h3>
+                    <p>Getting your organization's games from GameScope.</p>
                   </div>
                 ) : loadGamesError ? (
                   <div className="my-games-empty">
-                    <div className="my-games-empty-icon">⚠️</div>
-                    <h3>Unable to Load Games</h3>
+                    <h3>Couldn't load your games</h3>
                     <p>{loadGamesError}</p>
                   </div>
                 ) : filteredGames.length > 0 ? ( 
@@ -572,22 +551,21 @@ const handleRefreshGames = async () => {
                   <div className="my-games-card-info">
                     <h3>{game.name}</h3>
 
-                    <p>Steam App ID: {game.appId}</p>
                     <div className={`my-games-game-status status-${game.status}`}>
                       <span>
                         {game.status === "pending"
-                          ? "Awaiting Approval"
+                          ? "Waiting for approval"
                           : game.status === "verified"
                             ? "Verified"
                             : "Rejected"}
                       </span>
                     </div>
 
-                    <p className="my-games-game-relationship">
-                      {game.relationship.charAt(0).toUpperCase() + game.relationship.slice(1)}
-                    </p>
                     <p className="my-games-game-organization">
-                      {game.organizationName}
+                      {game.relationship.charAt(0).toUpperCase() + game.relationship.slice(1)} by {game.organizationName}
+                    </p>
+                    <p className="my-games-game-relationship">
+                      App ID {game.appId}
                     </p>
 
                     <div className="my-games-card-actions">
@@ -600,10 +578,10 @@ const handleRefreshGames = async () => {
                         {openingGameId === game.appId
                           ? "Analyzing..."
                           : game.status === "pending"
-                            ? "Awaiting Approval"
+                            ? "Waiting for approval"
                             : game.status === "rejected"
-                              ? "Game Rejected"
-                              : "Open Game Dashboard →"}
+                              ? "Rejected"
+                              : "Open dashboard"}
                       </button>
 
                     </div>
@@ -613,18 +591,16 @@ const handleRefreshGames = async () => {
             </div>
           ) : (
             <div className="my-games-empty">
-              <div className="my-games-empty-icon">🎮</div>
-
               <h3>
                 {searchTerm
                   ? "No games found"
-                  : "Your portfolio is empty"}
+                  : "No games yet"}
               </h3>
 
               <p>
                 {searchTerm
                   ? "Try searching with another game title."
-                  : "Add your organization's first game to start managing its player feedback."}
+                  : "Add your organization's first Steam game. A GameScope admin approves it before you can open it."}
               </p>
             </div>
           )}
@@ -644,10 +620,10 @@ const handleRefreshGames = async () => {
           >
             <div className="my-games-modal-header">
               <div>
-                <span>GAME MANAGEMENT</span>
-                <h2>Add a Game</h2>
+                <h2>Add a game</h2>
                 <p>
-                  Connect a Steam game to your organization.
+                  A GameScope admin approves it before it shows up as
+                  verified.
                 </p>
               </div>
 
@@ -663,7 +639,7 @@ const handleRefreshGames = async () => {
 
             <div className="my-games-modal-body">
               <label htmlFor="organization-select">
-                    SELECT ORGANIZATION
+                    Organization
                   </label>
 
                   <select
@@ -687,7 +663,7 @@ const handleRefreshGames = async () => {
                   </select>
 
                   <label htmlFor="game-relationship">
-                    ORGANIZATION'S RELATIONSHIP TO GAME
+                    Your organization's role
                   </label>
 
                   <select
@@ -704,35 +680,16 @@ const handleRefreshGames = async () => {
                     <option value="published">Published</option>
                     <option value="owned">Owned</option>
                   </select>
-              <select
-                id="organization-select"
-                value={selectedOrganizationId}
-                onChange={(event) =>
-                  setSelectedOrganizationId(event.target.value)
-                }
-                disabled={addingGame}
-              >
-                <option value="">Choose an organization</option>
-
-                {memberships.map((membership) => (
-                  <option
-                    key={membership.organization_id}
-                    value={String(membership.organization_id)}
-                  >
-                    {membership.organization_name}
-                  </option>
-                ))}
-              </select>
 
               <label htmlFor="steam-app-id">
-                STEAM APPLICATION ID
+                Steam game
               </label>
 
              <div className="my-games-app-id-input">
                 <input
                   id="steam-app-id"
                   type="text"
-                  placeholder="Search for a game..."
+                  placeholder="Game title"
                   value={appIdInput}
                   onChange={(event) => {
                     setAppIdInput(event.target.value);
@@ -795,7 +752,7 @@ const handleRefreshGames = async () => {
                       )}
 
                       <span>{game.name}</span>
-                      <small>App ID: {game.appId}</small>
+                      <small>App ID {game.appId}</small>
                     </button>
                   ))}
                 </div>
@@ -815,10 +772,10 @@ const handleRefreshGames = async () => {
                   />
 
                   <div>
-                    <span>GAME FOUND</span>
+                    <span>Selected</span>
                     <h3>{gamePreview.name}</h3>
                     <p>
-                      Steam App ID: {gamePreview.appId}
+                      App ID {gamePreview.appId}
                     </p>
                   </div>
                 </div>
@@ -841,7 +798,7 @@ const handleRefreshGames = async () => {
                 onClick={handleAddGame}
                 disabled={!gamePreview || addingGame || !selectedOrganizationId}
               >
-                {addingGame ? "Submitting..." : "Submit for Approval"}
+                {addingGame ? "Submitting..." : "Submit for approval"}
               </button>
             </div>
           </div>
