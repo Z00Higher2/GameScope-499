@@ -85,42 +85,6 @@ interface ProfileProps {
   organizationAdminAccessError?: string;
 }
 
-interface DeveloperProfileData {
-  companyName: string;
-  developerRole: string;
-  companyWebsite: string;
-  managedGames: string[];
-}
-
-const EMPTY_DEVELOPER_PROFILE: DeveloperProfileData = {
-  companyName: "",
-  developerRole: "",
-  companyWebsite: "",
-  managedGames: [],
-};
-
-const availableGenres = [
-  "Action",
-  "Adventure",
-  "RPG",
-  "FPS",
-  "Strategy",
-  "Simulation",
-  "Horror",
-  "Racing",
-  "Sports",
-  "Indie",
-];
-
-function readSavedData<T>(key: string, fallback: T): T {
-  try {
-    const saved = localStorage.getItem(key);
-    return saved ? { ...fallback, ...JSON.parse(saved) } : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
 function formatSessionDate(value: string | null): string {
   if (!value) return "Not available";
 
@@ -169,6 +133,7 @@ function Profile({
   organizationAdminAccessError = "",
 }: ProfileProps) {
   const isPlayer = mode === "player";
+
   const canRequestDeveloperAccess =
     roles.includes("player") && !roles.includes("developer");
 
@@ -182,8 +147,6 @@ function Profile({
 
   const storageKey = `gamescope-profile-picture-${emailKey}`;
   const nameStorageKey = `gamescope-display-name-${emailKey}`;
-  const genresStorageKey = `gamescope-favorite-genres-${emailKey}`;
-  const developerStorageKey = `gamescope-developer-profile-${emailKey}`;
 
   const [profilePicture, setProfilePicture] = useState<string | null>(
     () => localStorage.getItem(storageKey)
@@ -191,11 +154,10 @@ function Profile({
 
   const [uploadError, setUploadError] = useState("");
   const [profileError, setProfileError] = useState("");
-  const [profileSaved, setProfileSaved] = useState(false);
   const [profileLoading, setProfileLoading] = useState(true);
   const [profileSaving, setProfileSaving] = useState(false);
 
-  // Display name
+  // Display name.
   const [displayName, setDisplayName] = useState(
     () =>
       localStorage.getItem(nameStorageKey) ||
@@ -206,23 +168,7 @@ function Profile({
   const [isEditing, setIsEditing] = useState(false);
   const [editedName, setEditedName] = useState(displayName);
 
-  // Player preferences
-  const [favoriteGenres, setFavoriteGenres] = useState<string[]>(() => {
-    try {
-      const saved = localStorage.getItem(genresStorageKey);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  // Developer profile
-  const [developerProfile, setDeveloperProfile] =
-    useState<DeveloperProfileData>(() =>
-      readSavedData(developerStorageKey, EMPTY_DEVELOPER_PROFILE)
-    );
-
-  const [newGame, setNewGame] = useState("");
+  // Developer access request.
   const [organizationMemberships, setOrganizationMemberships] =
     useState<OrganizationMembership[]>([]);
   const [organizationMembershipsLoading, setOrganizationMembershipsLoading] =
@@ -236,14 +182,14 @@ function Profile({
   const [developerRequestSubmitting, setDeveloperRequestSubmitting] =
     useState(false);
 
-  // Account security
+  // Account security.
   const [sessions, setSessions] = useState<ActiveSession[]>([]);
   const [sessionsLoading, setSessionsLoading] = useState(false);
   const [sessionsError, setSessionsError] = useState("");
   const [sessionsMessage, setSessionsMessage] = useState("");
   const [loggingOutAll, setLoggingOutAll] = useState(false);
 
-  // Real Steam account connection
+  // Real Steam account connection.
   const [linkedSteamAccount, setLinkedSteamAccount] =
     useState<SteamAccount | null>(null);
 
@@ -292,7 +238,9 @@ function Profile({
           typeof config.steamExtensionId !== "string" ||
           !config.steamExtensionId.trim()
         ) {
-          throw new Error("The Steam extension ID is missing from the backend configuration.");
+          throw new Error(
+            "The Steam extension ID is missing from the backend configuration."
+          );
         }
 
         if (!cancelled) {
@@ -396,6 +344,7 @@ function Profile({
     }
   };
 
+  // Load organization membership requests.
   useEffect(() => {
     if (!canRequestDeveloperAccess) {
       setOrganizationMemberships([]);
@@ -403,12 +352,14 @@ function Profile({
     }
 
     let cancelled = false;
+
     const loadMemberships = async () => {
       setOrganizationMembershipsLoading(true);
       setOrganizationMembershipsError("");
 
       try {
         const response = await getOrganizationMembership();
+
         if (!cancelled) {
           setOrganizationMemberships(response.memberships);
         }
@@ -428,6 +379,7 @@ function Profile({
     };
 
     void loadMemberships();
+
     return () => {
       cancelled = true;
     };
@@ -437,6 +389,7 @@ function Profile({
     event: React.FormEvent<HTMLFormElement>
   ) => {
     event.preventDefault();
+
     if (developerRequestSubmitting) return;
 
     setDeveloperRequestError("");
@@ -448,9 +401,11 @@ function Profile({
         organization_name: requestOrganizationName.trim(),
         organization_email: requestOrganizationEmail.trim(),
       });
+
       setDeveloperRequestMessage(response.message);
       setRequestOrganizationName("");
       setRequestOrganizationEmail("");
+
       try {
         const memberships = await getOrganizationMembership();
         setOrganizationMemberships(memberships.memberships);
@@ -559,6 +514,7 @@ function Profile({
   // Automatically import the Steam library after Steam linking.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+
     const steamWasJustLinked =
       params.get("steam") === "linked" ||
       sessionStorage.getItem("gamescope-steam-link-return") === "true";
@@ -795,14 +751,13 @@ function Profile({
     setDisplayName(profile.displayName);
     setEditedName(profile.displayName);
     setProfilePicture(profile.profilePictureData);
-    setFavoriteGenres(profile.favoriteGenres);
-    setDeveloperProfile(profile.developerProfile);
   };
 
   const persistProfile = async (
     updates: UserProfileUpdate
   ): Promise<UserProfile> => {
     setProfileSaving(true);
+
     try {
       return await updateUserProfile(updates);
     } finally {
@@ -813,17 +768,16 @@ function Profile({
   // Load server data and migrate existing browser-only profile values once.
   useEffect(() => {
     let cancelled = false;
+
     const migratedKey = `gamescope-profile-migrated-${emailKey}`;
+
     setProfilePicture(null);
     setDisplayName(accountEmail.split("@")[0] || "User");
     setEditedName(accountEmail.split("@")[0] || "User");
-    setFavoriteGenres([]);
-    setDeveloperProfile(EMPTY_DEVELOPER_PROFILE);
     setUploadError("");
     setIsEditing(false);
     setProfileLoading(true);
     setProfileError("");
-    setProfileSaved(false);
 
     const loadProfile = async () => {
       try {
@@ -833,53 +787,20 @@ function Profile({
         if (localStorage.getItem(migratedKey) !== "true") {
           const legacyPicture = localStorage.getItem(storageKey);
           const legacyName = localStorage.getItem(nameStorageKey)?.trim();
-          let legacyGenres: string[] = [];
 
-          try {
-            const parsedGenres = JSON.parse(
-              localStorage.getItem(genresStorageKey) || "[]"
-            );
-            if (Array.isArray(parsedGenres)) {
-              legacyGenres = parsedGenres.filter(
-                (genre): genre is string =>
-                  typeof genre === "string" &&
-                  availableGenres.includes(genre)
-              );
-            }
-          } catch {
-            legacyGenres = [];
-          }
-
-          const legacyDeveloperProfile = readSavedData(
-            developerStorageKey,
-            EMPTY_DEVELOPER_PROFILE
-          );
-          const serverHasDeveloperData =
-            profile.developerProfile.companyName !== "" ||
-            profile.developerProfile.developerRole !== "" ||
-            profile.developerProfile.companyWebsite !== "" ||
-            profile.developerProfile.managedGames.length > 0;
           const serverHasData =
             profile.displayName !== profile.username ||
-            profile.profilePictureData !== null ||
-            profile.favoriteGenres.length > 0 ||
-            serverHasDeveloperData;
+            profile.profilePictureData !== null;
+
           const hasLegacyData = Boolean(
             (legacyName && legacyName !== profile.username) ||
-            legacyPicture ||
-            legacyGenres.length ||
-            legacyDeveloperProfile.companyName ||
-            legacyDeveloperProfile.developerRole ||
-            legacyDeveloperProfile.companyWebsite ||
-            legacyDeveloperProfile.managedGames.length
+            legacyPicture
           );
 
           if (!serverHasData && hasLegacyData) {
             profile = await updateUserProfile({
               displayName: legacyName || profile.displayName,
               profilePictureData: legacyPicture,
-              favoriteGenres: legacyGenres,
-              developerProfile: legacyDeveloperProfile,
             });
           }
 
@@ -915,14 +836,7 @@ function Profile({
     return () => {
       cancelled = true;
     };
-  }, [
-    accountEmail,
-    developerStorageKey,
-    emailKey,
-    genresStorageKey,
-    nameStorageKey,
-    storageKey,
-  ]);
+  }, [accountEmail, emailKey, nameStorageKey, storageKey]);
 
   // Profile picture upload.
   const handlePictureUpload = (
@@ -974,6 +888,7 @@ function Profile({
         context.drawImage(image, 0, 0, canvas.width, canvas.height);
 
         const compressedImage = canvas.toDataURL("image/jpeg", 0.82);
+
         void persistProfile({
           profilePictureData: compressedImage,
         })
@@ -1007,10 +922,12 @@ function Profile({
 
   const handleRemovePicture = async () => {
     setUploadError("");
+
     try {
       const profile = await persistProfile({
         profilePictureData: null,
       });
+
       setProfilePicture(profile.profilePictureData);
     } catch (error) {
       setUploadError(
@@ -1038,6 +955,7 @@ function Profile({
       const profile = await persistProfile({
         displayName: trimmedName,
       });
+
       setDisplayName(profile.displayName);
       setEditedName(profile.displayName);
       setIsEditing(false);
@@ -1055,94 +973,6 @@ function Profile({
     setEditedName(displayName);
     setIsEditing(false);
     setProfileError("");
-  };
-
-  // Player genre preferences.
-  const handleGenreChange = async (genre: string) => {
-    const updatedGenres = favoriteGenres.includes(genre)
-      ? favoriteGenres.filter((item) => item !== genre)
-      : [...favoriteGenres, genre];
-
-    try {
-      const profile = await persistProfile({
-        favoriteGenres: updatedGenres,
-      });
-      setFavoriteGenres(profile.favoriteGenres);
-      setProfileError("");
-    } catch (error) {
-      setProfileError(
-        error instanceof Error
-          ? error.message
-          : "Unable to save favorite genres."
-      );
-    }
-  };
-
-  // Developer profile updates.
-  const updateDeveloperField = (
-    field: keyof Omit<DeveloperProfileData, "managedGames">,
-    value: string
-  ) => {
-    setDeveloperProfile((previous) => ({
-      ...previous,
-      [field]: value,
-    }));
-
-    setProfileSaved(false);
-  };
-
-  const handleSaveDeveloperProfile = async () => {
-    try {
-      const profile = await persistProfile({
-        developerProfile,
-      });
-      setDeveloperProfile(profile.developerProfile);
-      setProfileSaved(true);
-      setProfileError("");
-    } catch (error) {
-      setProfileSaved(false);
-      setProfileError(
-        error instanceof Error
-          ? error.message
-          : "Unable to save your developer profile."
-      );
-    }
-  };
-
-  const handleAddGame = () => {
-    const game = newGame.trim();
-
-    if (!game) return;
-
-    const alreadyExists = developerProfile.managedGames.some(
-      (existingGame) =>
-        existingGame.toLowerCase() === game.toLowerCase()
-    );
-
-    if (alreadyExists) {
-      setProfileError("This game is already on your list.");
-      return;
-    }
-
-    setDeveloperProfile((previous) => ({
-      ...previous,
-      managedGames: [...previous.managedGames, game],
-    }));
-
-    setNewGame("");
-    setProfileError("");
-    setProfileSaved(false);
-  };
-
-  const handleRemoveGame = (gameToRemove: string) => {
-    setDeveloperProfile((previous) => ({
-      ...previous,
-      managedGames: previous.managedGames.filter(
-        (game) => game !== gameToRemove
-      ),
-    }));
-
-    setProfileSaved(false);
   };
 
   return (
@@ -1168,13 +998,12 @@ function Profile({
         <header className="profile-heading">
           <span className="profile-eyebrow">GAMESCOPE ACCOUNT</span>
           <h1>My Profile</h1>
-          <p>
-            Manage your account and view your
-            {isPlayer ? " gaming profile." : " developer profile."}
-          </p>
+          <p>Manage your GameScope account.</p>
+
           {profileLoading && (
             <p role="status">Loading your saved profile...</p>
           )}
+
           {profileError && (
             <p className="profile-upload-error" role="alert">
               {profileError}
@@ -1447,174 +1276,7 @@ function Profile({
           </div>
         </section>
 
-        {/* Player Profile */}
-        {isPlayer ? (
-          <section className="profile-section">
-            <h2>Gaming Profile</h2>
-
-            <p>
-              Select the genres you enjoy playing. GameScope can use
-              these preferences to help personalize your game discovery
-              experience.
-            </p>
-
-            <div className="profile-genres">
-              {availableGenres.map((genre) => (
-                <label
-                  key={genre}
-                  className={`profile-genre ${
-                    favoriteGenres.includes(genre) ? "selected" : ""
-                  }`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={favoriteGenres.includes(genre)}
-                    onChange={() => void handleGenreChange(genre)}
-                    disabled={profileLoading || profileSaving}
-                  />
-                  {genre}
-                </label>
-              ))}
-            </div>
-
-            <span className="profile-upload-hint">
-              {favoriteGenres.length} favorite genres selected
-            </span>
-          </section>
-        ) : (
-          <section className="profile-section">
-            <h2>Developer Profile</h2>
-
-            <p>
-              Add information about your development company and
-              the games you manage.
-            </p>
-
-            <div className="profile-form-group">
-              <label htmlFor="developer-company">
-                Company / Studio Name
-              </label>
-              <input
-                id="developer-company"
-                type="text"
-                value={developerProfile.companyName}
-                maxLength={60}
-                onChange={(event) =>
-                  updateDeveloperField("companyName", event.target.value)
-                }
-                placeholder="Enter your company or studio name"
-              />
-            </div>
-
-            <div className="profile-form-group">
-              <label htmlFor="developer-role">Your Role</label>
-              <input
-                id="developer-role"
-                type="text"
-                value={developerProfile.developerRole}
-                maxLength={60}
-                onChange={(event) =>
-                  updateDeveloperField("developerRole", event.target.value)
-                }
-                placeholder="e.g. Game Developer, Studio Manager"
-              />
-            </div>
-
-            <div className="profile-form-group">
-              <label htmlFor="developer-website">Company Website</label>
-              <input
-                id="developer-website"
-                type="url"
-                value={developerProfile.companyWebsite}
-                onChange={(event) =>
-                  updateDeveloperField("companyWebsite", event.target.value)
-                }
-                placeholder="https://example.com"
-              />
-            </div>
-
-            <div className="profile-managed-games">
-              <h3>Managed Games</h3>
-              <p>
-                Keep a list of games associated with your studio.
-              </p>
-
-              <div className="profile-add-game">
-                <input
-                  type="text"
-                  value={newGame}
-                  maxLength={80}
-                  onChange={(event) => setNewGame(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") {
-                      event.preventDefault();
-                      handleAddGame();
-                    }
-                  }}
-                  placeholder="Enter a game title"
-                  aria-label="New game title"
-                />
-
-                <button
-                  type="button"
-                  className="profile-upload-button"
-                  onClick={handleAddGame}
-                >
-                  Add Game
-                </button>
-              </div>
-
-              {developerProfile.managedGames.length > 0 ? (
-                <div className="profile-game-list">
-                  {developerProfile.managedGames.map((game) => (
-                    <div className="profile-game-item" key={game}>
-                      <span>{game}</span>
-
-                      <button
-                        type="button"
-                        className="profile-remove-button"
-                        onClick={() => handleRemoveGame(game)}
-                        aria-label={`Remove ${game}`}
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="profile-empty-games">
-                  No managed games added yet.
-                </p>
-              )}
-            </div>
-
-            {profileError && (
-              <p className="profile-upload-error" role="alert">
-                {profileError}
-              </p>
-            )}
-
-            <div className="profile-edit-actions">
-              <button
-                type="button"
-                className="profile-save-button"
-                onClick={handleSaveDeveloperProfile}
-                disabled={profileLoading || profileSaving}
-              >
-                {profileSaving
-                  ? "Saving..."
-                  : "Save Developer Profile"}
-              </button>
-
-              {profileSaved && (
-                <span className="profile-upload-hint">
-                  Developer profile saved!
-                </span>
-              )}
-            </div>
-          </section>
-        )}
-
+        {/* Request Developer Access */}
         {canRequestDeveloperAccess && (
           <section className="profile-section profile-developer-request">
             <h2>Request Developer Access</h2>
@@ -1937,38 +1599,39 @@ function Profile({
               {activityError}
             </p>
           )}
+
           <div className="profile-activity-heading">
-                <div>
-                  <h2>Recent Activity</h2>
-                  <p>
-                    Your recently analyzed games and their review statistics.
-                  </p>
-                </div>
+            <div>
+              <h2>Recent Activity</h2>
+              <p>
+                Your recently analyzed games and their review statistics.
+              </p>
+            </div>
 
-                <div className="profile-activity-actions">
-                  <span className="profile-activity-count">
-                    {activityHistory.length} / 50
-                  </span>
+            <div className="profile-activity-actions">
+              <span className="profile-activity-count">
+                {activityHistory.length} / 50
+              </span>
 
-                  {activityHistory.length > 0 && (
-                    <button
-                      type="button"
-                      className="profile-remove-button"
-                      onClick={() => {
-                        const confirmed = window.confirm(
-                          "Are you sure you want to clear your entire Recent Activity history? This cannot be undone."
-                        );
+              {activityHistory.length > 0 && (
+                <button
+                  type="button"
+                  className="profile-remove-button"
+                  onClick={() => {
+                    const confirmed = window.confirm(
+                      "Are you sure you want to clear your entire Recent Activity history? This cannot be undone."
+                    );
 
-                        if (confirmed) {
-                          onClearActivity();
-                        }
-                      }}
-                    >
-                      Clear Activity
-                    </button>
-                  )}
-                </div>
-              </div>
+                    if (confirmed) {
+                      onClearActivity();
+                    }
+                  }}
+                >
+                  Clear Activity
+                </button>
+              )}
+            </div>
+          </div>
 
           {activityHistory.length > 0 ? (
             <div className="profile-activity-list">
