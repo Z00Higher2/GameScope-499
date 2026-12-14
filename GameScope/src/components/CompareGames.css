@@ -1,8 +1,9 @@
 /* =========================================================
-   COMPARE GAMES (player)
+   COMPARE GAMES
    Same minimal style as Reviews and Analytics: a header, one
    card to pick the two games, then the two games side by side
-   and a short table of the numbers. Player green throughout.
+   and a short table of the numbers. Green for players, purple
+   for developers.
 ========================================================= */
 
 .compare-page {
@@ -21,6 +22,12 @@
   min-height: 100vh;
   background: var(--cmp-bg);
   color: var(--cmp-text);
+}
+
+.compare-page.compare-dev {
+  --cmp-accent: #7f77dd;
+  --cmp-accent-bright: #afa9ec;
+  --cmp-accent-soft: rgba(175, 169, 236, 0.18);
 }
 
 .compare-page.compare-dark {

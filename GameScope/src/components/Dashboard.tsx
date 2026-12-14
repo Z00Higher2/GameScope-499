@@ -3,12 +3,10 @@ import { useEffect, useRef, useState } from "react";
 
 import Navbar from "./Navbar";
 import ReviewHero from "./ReviewHero";
-import GameTags from "./GameTags";
+import { GameOverview, useGameDetails, useScrollReveal } from "./GameOverview";
 import {
   analyzeGame,
-  recordSearch,
   searchGames,
-  getGameDetails,
 } from "../api";
 import type { GameAnalysis, GameSearchResult } from "../api";
 import type { Page, Mode } from "../type";
@@ -45,76 +43,6 @@ interface DashboardProps {
   isOrganizationAdmin?: boolean;
   organizationAdminAccessError?: string;
 }
-
-// ==================================================
-// STEAM GAME THUMBNAIL
-// ==================================================
-
-function DashboardGameThumb({
-  appId,
-  name,
-}: {
-  appId: string;
-  name: string;
-}) {
-  const [headerImage, setHeaderImage] = useState<string | null>(null);
-  const [imageIndex, setImageIndex] = useState(0);
-
-  const imageUrls = [
-    headerImage,
-    `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${appId}/header.jpg`,
-    `https://cdn.akamai.steamstatic.com/steam/apps/${appId}/header.jpg`,
-    `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${appId}/capsule_616x353.jpg`,
-    `https://cdn.akamai.steamstatic.com/steam/apps/${appId}/capsule_616x353.jpg`,
-  ].filter(
-    (url, index, urls): url is string =>
-      typeof url === "string" &&
-      url.trim().length > 0 &&
-      urls.indexOf(url) === index
-  );
-
-  useEffect(() => {
-    const controller = new AbortController();
-
-    setHeaderImage(null);
-    setImageIndex(0);
-
-    getGameDetails(appId, controller.signal)
-      .then((details) => {
-        if (!controller.signal.aborted) {
-          setHeaderImage(details.headerImage ?? null);
-        }
-      })
-      .catch(() => {
-        // Standard Steam image fallbacks remain available.
-      });
-
-    return () => controller.abort();
-  }, [appId]);
-
-  useEffect(() => {
-    setImageIndex(0);
-  }, [appId, headerImage]);
-
-  return (
-    <span className="dashboard-game-thumb-wrapper">
-      {imageIndex < imageUrls.length ? (
-        <img
-          className="dashboard-game-thumb"
-          src={imageUrls[imageIndex]}
-          alt={`${name} game cover`}
-          loading="lazy"
-          onError={() => setImageIndex((index) => index + 1)}
-        />
-      ) : (
-        <span className="dashboard-game-thumb dashboard-game-thumb-fallback">
-          {name.trim().charAt(0).toUpperCase() || "?"}
-        </span>
-      )}
-    </span>
-  );
-}
-
 
 function Dashboard({
   darkMode,
@@ -226,16 +154,17 @@ function Dashboard({
       ? `Steam Game ${analyzedAppId}`
       : "Enter a Steam App ID");
 
-  const topIssues = analysis?.topIssues ?? [];
-  const recentFeedback = analysis?.recentFeedback ?? [];
+  // The picked or typed game, otherwise the one already analyzed
+  const detailsAppId =
+    selectedGame?.appId || typedAppId || (analyzed ? analyzedAppId : "");
 
-  const pros = [...(analysis?.prosAndCons?.pros ?? [])].sort(
-    (a, b) => b.mentions - a.mentions
-  );
+  const {
+    details,
+    loading: detailsLoading,
+    error: detailsError,
+  } = useGameDetails(detailsAppId);
 
-  const cons = [...(analysis?.prosAndCons?.cons ?? [])].sort(
-    (a, b) => b.mentions - a.mentions
-  );
+  const revealRef = useScrollReveal();
 
   // ==================================================
   // ANALYZE GAME
@@ -259,11 +188,6 @@ function Dashboard({
 
     setError("");
     setLoading(true);
-
-    // Picks from the hero count themselves; a typed App ID counts here
-    if (!gameToAnalyze && !selectedGame) {
-      recordSearch(trimmedAppId).catch(() => undefined);
-    }
 
     try {
       const result = await analyzeGame(trimmedAppId, refresh);
@@ -319,6 +243,7 @@ function Dashboard({
     currentPage === "dashboard" &&
     analyzed &&
     analysis !== null &&
+    analysis.game.appId === detailsAppId &&
     !loading;
 
   // Scroll down once the new results are on screen
@@ -330,8 +255,10 @@ function Dashboard({
   }, [scrollToResults, showDeveloperResults]);
 
   return (
-    <div className="dashboard-page">
-      
+    <main
+      ref={revealRef}
+      className={`player-home ${darkMode ? "player-home-dark" : ""}`}
+    >
       <Navbar
         darkMode={darkMode}
         setDarkMode={setDarkMode}
@@ -347,7 +274,6 @@ function Dashboard({
         isOrganizationAdmin={isOrganizationAdmin}
         organizationAdminAccessError={organizationAdminAccessError}
       />
-
 
       <ReviewHero
         mode={mode}
@@ -377,271 +303,87 @@ function Dashboard({
         statusIsError={error !== "" || searchError !== ""}
         buttonLabel={loading ? "ANALYZING..." : "ANALYZE GAME"}
         buttonDisabled={loading || !gameSearch.trim()}
-        links={[]}
+        links={[
+          { label: "COMPARE GAMES", onClick: () => setCurrentPage("compare") },
+        ]}
         selectedTags={selectedTags}
         onSelectedTagsChange={setSelectedTags}
       />
 
-      {(loading || showDeveloperResults) && (
-      <main ref={resultsRef} className="dashboard-main">
-        {/* LOADING */}
+      {/* SELECTED GAME DETAILS */}
+      {detailsAppId && (
+        <GameOverview
+          appId={detailsAppId}
+          name={
+            details?.name ??
+            selectedGame?.name ??
+            (analysis?.game.appId === detailsAppId ? analysis.game.name : "")
+          }
+          details={details}
+          loading={detailsLoading}
+          error={detailsError}
+          eyebrow="DEVELOPER INSIGHTS"
+          note={
+            showDeveloperResults
+              ? undefined
+              : "Click Analyze Game to collect this game's Steam reviews and find its recurring issues."
+          }
+        />
+      )}
 
-        {loading && (
-          <section className="loading-card">
-            <div className="loading-spinner"></div>
-            <h3>Analyzing Reviews...</h3>
-            <p>
-              Collecting and processing player feedback.
-              A game analyzed for the first time takes
-              about 15 seconds.
+      {/* ANALYSIS LOADING */}
+      {loading && (
+        <section className="player-analysis-loading scroll-reveal" aria-live="polite">
+          <div className="player-analysis-spinner" />
+          <h2>Analyzing reviews...</h2>
+          <p>
+            Collecting and processing player feedback. A game analyzed for
+            the first time takes about 15 seconds.
+          </p>
+        </section>
+      )}
+
+      {/* WHERE TO SEE THE RESULTS */}
+      {showDeveloperResults && analysis && (
+        <section ref={resultsRef} className="player-analysis scroll-reveal">
+          <article className="player-analysis-card">
+            <span className="player-eyebrow">ANALYSIS READY</span>
+            <h3>{analysis.game.name} has been analyzed</h3>
+            <p className="player-analysis-summary">
+              Open Analytics for its charts, recurring issues and patch
+              impact, or Reviews to read the player feedback behind them.
             </p>
-          </section>
-        )}
 
-        {/* ANALYZED GAME RESULTS */}
-
-        {showDeveloperResults && analysis && (
-          <>
-            {/* CURRENT GAME */}
-
-            <section className="game-status">
-              <div className="dashboard-selected-game-info">
-                <DashboardGameThumb
-                  appId={analyzedAppId}
-                  name={gameName}
-                />
-
-                <div>
-                  <span className="status-label">
-                    CURRENTLY ANALYZED
-                  </span>
-                  <h2>{gameName}</h2>
-                  <p>
-                    Steam App ID: <strong>{analyzedAppId}</strong>
-                  </p>
-                </div>
-              </div>
+            <div className="player-analysis-actions">
+              <button
+                type="button"
+                className="player-analysis-primary"
+                onClick={() => setCurrentPage("analytics")}
+              >
+                Open Analytics
+              </button>
 
               <button
                 type="button"
+                className="player-analysis-secondary"
+                onClick={() => setCurrentPage("reviews")}
+              >
+                Read Reviews
+              </button>
+
+              <button
+                type="button"
+                className="player-analysis-secondary"
                 onClick={handleReanalyze}
                 disabled={loading}
               >
                 Re-analyze
               </button>
-            </section>
-
-            <GameTags appId={analyzedAppId} />
-
-            {/* STATS */}
-
-            <section className="stats-grid">
-              <div className="stat-card">
-                <span className="stat-label">TOTAL REVIEWS</span>
-                <strong className="stat-value">
-                  {analysis.summary.totalReviews.toLocaleString()}
-                </strong>
-              </div>
-
-              <div className="stat-card">
-                <span className="stat-label">POSITIVE REVIEWS</span>
-                <strong className="stat-value">
-                  {analysis.summary.positivePercentage}%
-                </strong>
-                <span className="stat-detail">
-                  {analysis.summary.positiveReviews.toLocaleString()} reviews
-                </span>
-              </div>
-
-              <div className="stat-card">
-                <span className="stat-label">NEGATIVE REVIEWS</span>
-                <strong className="stat-value">
-                  {analysis.summary.negativePercentage}%
-                </strong>
-                <span className="stat-detail">
-                  {analysis.summary.negativeReviews.toLocaleString()} reviews
-                </span>
-              </div>
-            </section>
-
-            {/* ANALYSIS SUMMARY */}
-
-            <section className="analysis-summary">
-              <div>
-                <span className="summary-label">ANALYSIS SUMMARY</span>
-                <h2>What are players saying?</h2>
-                <p>{analysis.analysisSummary}</p>
-              </div>
-
-              <div className="summary-stat">
-                <strong>{analysis.summary.positivePercentage}%</strong>
-                <span>Recommended</span>
-              </div>
-            </section>
-
-            {/* TOP ISSUES */}
-
-            <section className="dashboard-card">
-              <div className="card-header">
-                <div>
-                  <span className="card-label">REVIEW ANALYSIS</span>
-                  <h2>Top Issues</h2>
-                </div>
-              </div>
-
-              <div className="issue-list">
-                {topIssues.length === 0 && (
-                  <p className="dashboard-note">
-                    No common topics found in the negative reviews.
-                  </p>
-                )}
-
-                {topIssues.map((issue) => (
-                  <div className="issue-item" key={issue.name}>
-                    <div className="issue-info">
-                      <span>{issue.name}</span>
-                      <strong>{issue.count.toLocaleString()}</strong>
-                    </div>
-
-                    <div className="issue-bar">
-                      <div
-                        className="issue-bar-fill"
-                        style={{
-                          width: `${
-                            topIssues[0]?.count
-                              ? (issue.count / topIssues[0].count) * 100
-                              : 0
-                          }%`,
-                        }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
-
-            {/* PROS AND CONS */}
-
-            <section className="pros-cons-grid">
-              <div className="dashboard-card pros-cons-card pros-card">
-                <div className="card-header">
-                  <div>
-                    <span className="card-label">PLAYER SENTIMENT</span>
-                    <h2>Pros</h2>
-                  </div>
-                </div>
-
-                <div className="pros-cons-list">
-                  {pros.length === 0 ? (
-                    <p className="dashboard-note">
-                      Not enough positive topic feedback yet.
-                    </p>
-                  ) : (
-                    pros.map((item) => (
-                      <div className="pros-cons-item" key={item.topic}>
-                        <div className="pros-cons-info">
-                          <span>{item.topic}</span>
-                          <strong>{item.mentions}</strong>
-                        </div>
-
-                        <div className="pros-cons-bar">
-                          <div
-                            className="pros-cons-bar-fill"
-                            style={{
-                              width: `${
-                                item.totalMentions > 0
-                                  ? Math.min(
-                                      (item.mentions / item.totalMentions) * 100,
-                                      100
-                                    )
-                                  : 0
-                              }%`,
-                            }}
-                          />
-                        </div>
-
-                        <small>
-                          Positive mentions out of {item.totalMentions} total
-                        </small>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-
-              <div className="dashboard-card pros-cons-card cons-card">
-                <div className="card-header">
-                  <div>
-                    <span className="card-label">PLAYER SENTIMENT</span>
-                    <h2>Cons</h2>
-                  </div>
-                </div>
-
-                <div className="pros-cons-list">
-                  {cons.length === 0 ? (
-                    <p className="dashboard-note">
-                      Not enough negative topic feedback yet.
-                    </p>
-                  ) : (
-                    cons.map((item) => (
-                      <div className="pros-cons-item" key={item.topic}>
-                        <div className="pros-cons-info">
-                          <span>{item.topic}</span>
-                          <strong>{item.mentions}</strong>
-                        </div>
-
-                        <div className="pros-cons-bar">
-                          <div
-                            className="pros-cons-bar-fill"
-                            style={{
-                              width: `${
-                                item.totalMentions > 0
-                                  ? Math.min(
-                                      (item.mentions / item.totalMentions) * 100,
-                                      100
-                                    )
-                                  : 0
-                              }%`,
-                            }}
-                          />
-                        </div>
-
-                        <small>
-                          Negative mentions out of {item.totalMentions} total
-                        </small>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-            </section>
-
-            {/* RECENT FEEDBACK */}
-
-            <section className="dashboard-card">
-              <div className="card-header">
-                <div>
-                  <span className="card-label">PLAYER FEEDBACK</span>
-                  <h2>Recent Feedback</h2>
-                </div>
-              </div>
-
-              <div className="feedback-list">
-                {recentFeedback.map((feedback, index) => (
-                  <div className="feedback-item" key={index}>
-                    <span className={`feedback-type ${feedback.type}`}>
-                      {feedback.type === "positive" ? "Positive" : "Negative"}
-                    </span>
-                    <p>{feedback.text}</p>
-                  </div>
-                ))}
-              </div>
-            </section>
-          </>
-        )}
-      </main>
+            </div>
+          </article>
+        </section>
       )}
-    </div>
+    </main>
   );
 }
 

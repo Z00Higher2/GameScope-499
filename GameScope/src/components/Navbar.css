@@ -1407,19 +1407,23 @@
   }
 }
 
-/* Below wide screens, theme, settings and account shrink to icon buttons */
+/* Below wide screens, the account button shrinks to an icon; Settings keeps its label */
 @media (min-width: 769px) and (max-width: 1440px) {
-  .navbar .navbar-bottom .nav-text,
+  .navbar .navbar-bottom .account-dropdown-wrapper .nav-text,
   .navbar .navbar-bottom .account-info,
-  .navbar .navbar-bottom .nav-item::before {
+  .navbar .navbar-bottom .account-display::before,
+  .navbar .navbar-bottom .nav-login .nav-text,
+  .navbar .navbar-bottom .nav-login::before {
     display: none;
   }
 
-  .navbar .navbar-bottom .nav-item {
+  .navbar .navbar-bottom .account-display,
+  .navbar .navbar-bottom .nav-login {
     padding: 0 12px;
   }
 
-  .navbar .navbar-bottom .nav-item .nav-icon {
+  .navbar .navbar-bottom .account-display .nav-icon,
+  .navbar .navbar-bottom .nav-login .nav-icon {
     display: flex;
   }
 }
@@ -1630,16 +1634,13 @@
 
 /* Smaller laptop screens */
 @media (max-width: 1100px) and (min-width: 769px) {
-  .navbar-bottom .nav-item {
+  .navbar-bottom .account-display,
+  .navbar-bottom .nav-login {
     width: 36px;
     min-width: 36px;
     height: 36px;
     padding: 0;
     justify-content: center;
-  }
-
-  .navbar-bottom .nav-text {
-    display: none;
   }
 }
 

@@ -28,8 +28,6 @@ export interface Preferences {
   exportReviews: boolean;
   exportIssues: boolean;
   exportStatistics: boolean;
-
-  hideOwnedGames: boolean;
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -50,8 +48,6 @@ export const DEFAULT_PREFERENCES: Preferences = {
   exportReviews: true,
   exportIssues: true,
   exportStatistics: true,
-
-  hideOwnedGames: false,
 };
 
 export const SETTINGS_KEY = "gamescope-settings";

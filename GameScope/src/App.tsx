@@ -46,6 +46,9 @@ const AUTH_KEY = "gamescope-demo-account";
 
 // The site accent follows the mode: green for players, purple for
 // developers (the same colours as the nav, Reviews and Analytics)
+const DEVELOPER_GAME_KEY = "gamescope-developer-game";
+const PLAYER_GAME_KEY = "gamescope-player-game";
+
 const MODE_ACCENTS = {
   player: {
     accent: "#1d9e75",
@@ -627,6 +630,7 @@ function App() {
     setDeveloperAnalyzed(false);
     setDeveloperAppId("");
     setDeveloperAnalysis(null);
+    sessionStorage.removeItem(DEVELOPER_GAME_KEY);
   };
 
   // ------------------------------------------
@@ -650,7 +654,41 @@ function App() {
     setPlayerAnalyzed(false);
     setPlayerAppId("");
     setPlayerAnalysis(null);
+    sessionStorage.removeItem(PLAYER_GAME_KEY);
   };
+
+  // The analyzed game survives a page reload
+  useEffect(() => {
+    const restore = (
+      key: string,
+      setAppId: (appId: string) => void,
+      setAnalysis: (analysis: GameAnalysis) => void,
+      setAnalyzed: (analyzed: boolean) => void
+    ) => {
+      const appId = sessionStorage.getItem(key);
+      if (!appId) return;
+
+      getAnalysis(appId)
+        .then((result) => {
+          if (sessionStorage.getItem(key) !== appId) return;
+          setAppId(result.game.appId || appId);
+          setAnalysis(result);
+          setAnalyzed(true);
+        })
+        .catch(() => sessionStorage.removeItem(key));
+    };
+
+    restore(DEVELOPER_GAME_KEY, setDeveloperAppId, setDeveloperAnalysis, setDeveloperAnalyzed);
+    restore(PLAYER_GAME_KEY, setPlayerAppId, setPlayerAnalysis, setPlayerAnalyzed);
+  }, []);
+
+  useEffect(() => {
+    if (developerAppId) sessionStorage.setItem(DEVELOPER_GAME_KEY, developerAppId);
+  }, [developerAppId]);
+
+  useEffect(() => {
+    if (playerAppId) sessionStorage.setItem(PLAYER_GAME_KEY, playerAppId);
+  }, [playerAppId]);
 
   // ------------------------------------------
   // SETTINGS: REVIEW TIME RANGE
@@ -765,6 +803,17 @@ function App() {
   };
 
   const handleLogoClick = () => {
+    setCurrentPage(mode === "developer" ? "dashboard" : "player");
+
+    window.scrollTo({
+      top: 0,
+      left: 0,
+      behavior: "smooth",
+    });
+  };
+
+  // Settings > Exit guest mode: back to the landing page
+  const handleExitGuest = () => {
     clearDeveloperAnalysis();
     clearPlayerAnalysis();
     setLibraryGameToAnalyze(null);
@@ -950,20 +999,6 @@ function App() {
   };
 
   // ------------------------------------------
-  // PLAYER-ONLY PAGE ACCESS
-  // ------------------------------------------
-
-  const handleCompareClick = () => {
-    if (!canUsePlayer) {
-      setLoginFromIntro(false);
-      setCurrentPage("login");
-      return;
-    }
-
-    setCurrentPage("compare");
-  };
-
-  // ------------------------------------------
   // ISSUES / MY GAMES: OPEN GAME ANALYSIS
   // ------------------------------------------
 
@@ -1103,6 +1138,7 @@ function App() {
             mode === "player" && (
               <PlayerHome
                 {...sharedProps}
+                savedAnalysis={playerAnalysis}
                 onAnalyzeGame={handlePlayerAnalysis}
                 libraryGameToAnalyze={libraryGameToAnalyze}
                 onLibraryGameConsumed={handleLibraryGameConsumed}
@@ -1136,8 +1172,8 @@ function App() {
 
           {/* PLAYER-ONLY: COMPARE GAMES */}
           {currentPage === "compare" &&
-            canUsePlayer &&
-            mode === "player" && (
+            ((mode === "developer" && canUseDeveloper) ||
+              (mode === "player" && canUsePlayer)) && (
               <CompareGames {...sharedProps} />
             )}
 
@@ -1272,7 +1308,6 @@ function App() {
                 analyzed={developerAnalyzed}
                 analyzedAppId={developerAppId}
                 analysis={developerAnalysis}
-                onOpenGame={openDeveloperGame}
                 initialTab={currentPage === "issues" ? "issues" : "overview"}
               />
             )}
@@ -1296,6 +1331,7 @@ function App() {
           {currentPage === "settings" && (
             <Settings
               {...sharedProps}
+              onExitGuest={handleExitGuest}
               accentColor={accentColor}
               setAccentColor={() => undefined}
             />

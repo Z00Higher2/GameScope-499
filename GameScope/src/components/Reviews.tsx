@@ -150,28 +150,6 @@ function ThumbIcon({ up }: { up: boolean }) {
   );
 }
 
-function InfoTip({
-  label,
-  text,
-}: {
-  label: string;
-  text: string;
-}) {
-  return (
-    <span
-      className="rv-info"
-      tabIndex={0}
-      role="img"
-      aria-label={`${label}: ${text}`}
-    >
-      <span className="rv-info-icon" aria-hidden="true">i</span>
-      <span className="rv-info-tooltip" role="tooltip">
-        {text}
-      </span>
-    </span>
-  );
-}
-
 function Reviews({
   darkMode,
   setDarkMode,
@@ -434,10 +412,9 @@ function Reviews({
   const negativeReviews = summary?.negativeReviews ?? 0;
   const positivePercentage = summary?.positivePercentage ?? 0;
   const negativePercentage = summary?.negativePercentage ?? 0;
-  const qualityScore = summary?.reviewQuality ?? 0;
-  const highQualityPercentage = summary?.highQualityPercentage ?? 0;
-  const detailedPercentage = summary?.detailedPercentage ?? 0;
-  const reliablePercentage = summary?.reliablePercentage ?? 0;
+  const junkRemoved = analysis?.filter
+    ? analysis.filter.collected - analysis.filter.kept
+    : 0;
 
   const clampScore = (score: number) =>
     Math.max(0, Math.min(score, 100));
@@ -528,109 +505,43 @@ function Reviews({
             <div className="rv-game-card">
               <GameThumb className="rv-game-thumb" appId={analyzedAppId} name={gameName} />
               <div className="rv-game-info">
-                <span className="rv-live">
-                  <span className="rv-live-dot" />
-                  LIVE ANALYSIS
-                </span>
                 <strong>{gameName}</strong>
                 <small>Steam App ID {analyzedAppId}</small>
               </div>
             </div>
           </section>
 
-          {/* REVIEW INTELLIGENCE */}
+          {/* OVERVIEW */}
           <section className="rv-card rv-intel">
             <div className="rv-card-header">
-              <div>
-                <span className="rv-label">REVIEW INTELLIGENCE</span>
-                <h2>Feedback Overview</h2>
-              </div>
-              <span className="rv-pill">ANALYSIS COMPLETE</span>
+              <h2>Feedback Overview</h2>
             </div>
 
             <div className="rv-stats">
               <div className="rv-stat">
-                <span>Total reviews</span>
+                <span>Reviews analyzed</span>
                 <strong>{formatNumber(totalReviews)}</strong>
-                <small>Reviews analyzed</small>
+                <small>
+                  {junkRemoved > 0
+                    ? `${formatNumber(junkRemoved)} junk reviews filtered out`
+                    : "Steam reviews in English"}
+                </small>
               </div>
 
               <div className="rv-stat">
-                <span>Positive</span>
-                <strong>{formatNumber(positiveReviews)}</strong>
-                <small>{positivePercentage}% of reviews</small>
+                <span>Recommend it</span>
+                <strong>{positivePercentage}%</strong>
+                <small>{formatNumber(positiveReviews)} reviews</small>
                 <div className="rv-bar">
                   <div style={{ width: `${clampScore(positivePercentage)}%` }} />
                 </div>
               </div>
 
               <div className="rv-stat">
-                <span>Negative</span>
+                <span>Don't recommend it</span>
                 <strong>{formatNumber(negativeReviews)}</strong>
                 <small>{negativePercentage}% of reviews</small>
-                <div className="rv-bar rv-bar-muted">
-                  <div style={{ width: `${clampScore(negativePercentage)}%` }} />
-                </div>
               </div>
-
-              <div className="rv-stat">
-              <span className="rv-stat-label">
-                Quality score
-                <InfoTip
-                  label="Overall Quality"
-                  text="The average of individual review quality scores on a scale of 0–100."
-                />
-              </span>                <strong>{qualityScore}</strong>
-                <small>Overall signal</small>
-                <div
-                  className="rv-bar"
-                  role="progressbar"
-                  aria-label="Overall review quality"
-                  aria-valuenow={clampScore(qualityScore)}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                >
-                  <div style={{ width: `${clampScore(qualityScore)}%` }} />
-                </div>
-              </div>
-            </div>
-
-            <div className="rv-stats rv-stats-secondary">
-              {[
-                {
-                  label: "Recommendation rate",
-                  value: positivePercentage,
-                  note: "Recommended by players",
-                  info: "The percentage of analyzed Steam reviews that recommend the game, based on Steam's voted_up value. This measures recommendation share, not sentiment analysis of the written review text.",
-                },
-                {
-                  label: "High quality",
-                  value: highQualityPercentage,
-                  note: "Quality score of 65 or higher",
-                  info: "The percentage of reviews with a GameScope quality score of 65 or higher. The score is a heuristic based on helpful votes, playtime when the review was written, review length, and detected topics. It does not guarantee accuracy or usefulness.",
-                },
-                {
-                  label: "Detailed feedback",
-                  value: detailedPercentage,
-                  note: "Long or topic-rich reviews",
-                  info: "The percentage of reviews containing at least 60 words or three detected topics.",
-                },
-                {
-                  label: "Qualified reviews",
-                  value: reliablePercentage,
-                  note: "Quality score of 40 or higher",
-                  info: "The percentage of reviews scoring 40 or higher. This represents moderate-or-better quality, not verification that the review is true or accurate.",
-                },
-              ].map((metric) => (
-                <div className="rv-stat" key={metric.label}>
-                  <span className="rv-stat-label">
-                    {metric.label}
-                    <InfoTip label={metric.label} text={metric.info} />
-                  </span>
-                  <strong>{metric.value}%</strong>
-                  <small>{metric.note}</small>
-                </div>
-              ))}
             </div>
           </section>
 

@@ -126,24 +126,6 @@
   min-width: 0;
 }
 
-.an-live {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--an-accent);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 1.2px;
-}
-
-.an-live-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--an-accent-bright);
-  box-shadow: 0 0 0 3px var(--an-accent-soft);
-}
-
 .an-game-info strong {
   overflow: hidden;
   font-size: 17px;
@@ -385,6 +367,10 @@
 
 .an-wide {
   grid-column: span 2;
+}
+
+.an-full {
+  grid-column: 1 / -1;
 }
 
 .an-chart {

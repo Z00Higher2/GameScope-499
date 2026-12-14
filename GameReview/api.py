@@ -79,6 +79,7 @@ RESEND_FROM = os.getenv(
 )
 # Steam search and game images.
 STEAM_SEARCH_URL = "https://store.steampowered.com/api/storesearch/"
+SOUNDTRACK_TITLE = re.compile(r"\b(soundtrack|ost)\b", re.IGNORECASE)
 MAX_APP_ID = 4_294_967_295
 MAX_SEARCH_TAGS = 10
 MAX_TAG_NAME_LENGTH = 191
@@ -4237,6 +4238,8 @@ def search_games(
     results = []
     for item in items:
         if item.get("type") != "app":
+            continue
+        if SOUNDTRACK_TITLE.search(item.get("name", "")):
             continue
         app_id = item.get("id")
         if not app_id:

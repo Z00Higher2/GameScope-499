@@ -2,18 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import {
   getAvailableTags,
   getSteamStanding,
-  getTrending,
-  getGameDetails,
-  recordSearch,
 } from "../api";
 
-import { getSteamImageSources, getSteamPortraitSources } from "../steamImages";
+import { getSteamImageSources } from "../steamImages";
 import type { Mode } from "../type";
 import "./ReviewHero.css";
 
 /*
  * The big GAMESCOPE hero on Player Home and the developer Dashboard:
- * a game search with live results and the most-searched games.
+ * a game search with live results.
  * Green for players, purple for developers.
  */
 
@@ -22,38 +19,6 @@ export interface SearchGame {
   appId: string;
   image?: string | null;
   tags?: string[];
-}
-
-interface CardGame {
-  appId: string;
-  name: string;
-  searches: number | null; // null until the counts load
-}
-
-// Fill the cards until three games have been searched
-const FALLBACK_GAMES = [
-  { appId: "730", name: "Counter-Strike 2" },
-  { appId: "275850", name: "No Man's Sky" },
-  { appId: "2050650", name: "Resident Evil 4" },
-];
-
-const TRENDING_SLOTS = 3;
-
-// Most-searched first, topped up with the fallbacks (0 searches once
-// the counts have loaded, no count if they couldn't load)
-function rankCards(
-  trending: CardGame[],
-  loaded: boolean,
-  hidden: string[] = []
-): CardGame[] {
-  const shown = trending.filter((game) => !hidden.includes(game.appId));
-  const fill = FALLBACK_GAMES.filter(
-    (fallback) =>
-      !hidden.includes(fallback.appId) &&
-      !shown.some((game) => game.appId === fallback.appId)
-  ).map((fallback) => ({ ...fallback, searches: loaded ? 0 : null }));
-
-  return [...shown, ...fill].slice(0, TRENDING_SLOTS);
 }
 
 // ==================================================
@@ -171,105 +136,6 @@ function ResultRow({
 }
 
 // ==================================================
-// TRENDING CARD
-// Portrait Steam art that tilts toward the mouse
-// ==================================================
-
-function TrendingCard({
-  game,
-  rank,
-  onPick,
-}: {
-  game: CardGame;
-  rank: number;
-  onPick: () => void;
-}) {
-  const [headerImage, setHeaderImage] = useState<string | null>(null);
-  const [sourceIndex, setSourceIndex] = useState(0);
-  const [tilt, setTilt] = useState({ x: 0, y: 0 });
-
-const sources = getSteamPortraitSources(game.appId, headerImage);
-
-useEffect(() => {
-  const controller = new AbortController();
-
-  setHeaderImage(null);
-  setSourceIndex(0);
-
-  getGameDetails(game.appId, controller.signal)
-    .then((details) => {
-      if (!controller.signal.aborted) {
-        setHeaderImage(details.headerImage ?? null);
-      }
-    })
-    .catch(() => {
-      // Keep the standard Steam image fallbacks if details aren't available.
-    });
-
-  return () => controller.abort();
-}, [game.appId]);
-
-  useEffect(() => {
-  setSourceIndex(0);
-  }, [game.appId, headerImage]);
-  
-  const featured = rank === 1;
-  const searches = game.searches;
-  const searchLabel =
-    searches === null
-      ? ""
-      : `${searches.toLocaleString()} ${searches === 1 ? "SEARCH" : "SEARCHES"}`;
-
-  const handleMove = (event: React.MouseEvent<HTMLButtonElement>) => {
-    const box = event.currentTarget.getBoundingClientRect();
-    setTilt({
-      x: (event.clientX - box.left) / box.width - 0.5,
-      y: (event.clientY - box.top) / box.height - 0.5,
-    });
-  };
-
-  return (
-    <div className={`ph-card-slot ${featured ? "ph-card-slot-featured" : ""}`}>
-      <button
-        type="button"
-        className="ph-card"
-        style={
-          {
-            "--tilt-x": `${tilt.x * 14}deg`,
-            "--tilt-y": `${tilt.y * -14}deg`,
-          } as React.CSSProperties
-        }
-        onMouseMove={handleMove}
-        onMouseLeave={() => setTilt({ x: 0, y: 0 })}
-        onClick={onPick}
-        aria-label={`Trending #${rank}: ${game.name}${
-          searchLabel ? `, ${searchLabel.toLowerCase()}` : ""
-        }. Select this game.`}
-      >
-        {featured && <span className="ph-card-ribbon">MOST SEARCHED</span>}
-
-        <span className="ph-card-frame">
-          {sourceIndex < sources.length ? (
-            <img
-              src={sources[sourceIndex]}
-              alt=""
-              onError={() => setSourceIndex((index) => index + 1)}
-            />
-          ) : (
-            <span className="ph-card-fallback">{game.name.charAt(0)}</span>
-          )}
-          <span className="ph-card-name">{game.name}</span>
-        </span>
-      </button>
-
-      <span className="ph-card-stat" aria-hidden="true">
-        {searchLabel}
-      </span>
-    </div>
-  );
-}
-
-// ==================================================
 // HERO
 // ==================================================
 
@@ -287,8 +153,6 @@ interface ReviewHeroProps {
   buttonLabel: string;
   buttonDisabled?: boolean;
   links: { label: string; onClick: () => void }[];
-  // App IDs to leave off the trending cards (Settings > Hide games I already own)
-  hiddenAppIds?: string[];
   selectedTags: string[];
   onSelectedTagsChange: (tags: string[]) => void;
 }
@@ -329,19 +193,14 @@ function ReviewHero({
   buttonLabel,
   buttonDisabled = false,
   links,
-  hiddenAppIds = [],
   selectedTags,
   onSelectedTagsChange,
 }: ReviewHeroProps) {
   const [activeResult, setActiveResult] = useState(-1);
   const [dismissed, setDismissed] = useState(true);
   const searchFormRef = useRef<HTMLFormElement>(null);
-  const [cards, setCards] = useState<CardGame[]>(() =>
-    rankCards([], false, hiddenAppIds)
-  );
   const [availableTags, setAvailableTags] = useState<string[]>([]);
   const [tagLoadError, setTagLoadError] = useState("");
-  const hiddenKey = hiddenAppIds.join(",");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -380,33 +239,6 @@ function ReviewHero({
     return () => document.removeEventListener("pointerdown", dismissOnOutsideClick);
   }, []);
 
-  // The most-searched game takes the middle card; reloads after each search.
-  // With games to skip, fetch extra so the three cards stay full.
-  const loadTrending = (signal?: AbortSignal) =>
-    getTrending(hiddenAppIds.length ? 20 : TRENDING_SLOTS, signal)
-      .then((trending) => setCards(rankCards(trending, true, hiddenAppIds)))
-      .catch(() => undefined);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    void loadTrending(controller.signal);
-    return () => controller.abort();
-  }, [hiddenKey]);
-
-  // Picking a search result counts as one search (clicking a card doesn't)
-  const pick = (game: SearchGame) => {
-    recordSearch(game.appId)
-      .then(() => loadTrending())
-      .catch(() => undefined);
-
-    onSelect(game);
-  };
-
-  // Shown left to right as #2, #1, #3 so the top game sits in the middle
-  const displayOrder = [cards[1], cards[0], cards[2]]
-    .map((game, index) => ({ game, rank: [2, 1, 3][index] }))
-    .filter((card): card is { game: CardGame; rank: number } => Boolean(card.game));
-
   const open = results.length > 0 && !dismissed;
 
   // ↑ / ↓ move the highlight, Enter picks it, Esc closes the list
@@ -421,7 +253,7 @@ function ReviewHero({
       setActiveResult((index) => Math.max(index - 1, 0));
     } else if (event.key === "Enter" && activeResult >= 0) {
       event.preventDefault();
-      pick(results[activeResult]);
+      onSelect(results[activeResult]);
     } else if (event.key === "Escape") {
       setDismissed(true);
     }
@@ -527,7 +359,7 @@ function ReviewHero({
                     game={game}
                     active={index === activeResult}
                     onHover={() => setActiveResult(index)}
-                    onPick={() => pick(game)}
+                    onPick={() => onSelect(game)}
                   />
                 ))}
               </div>
@@ -615,29 +447,6 @@ function ReviewHero({
               ))}
             </div>
           )}
-        </div>
-        
-
-      <div className="ph-trending-section">
-        <div className="ph-section-label">
-          Trending Games
-          <HeroInfo
-            label="Trending Games"
-            text="These cards show the most-searched games on GameScope. Suggested fallback games appear when there are not enough search records."
-          />
-        </div>
-
-        <div className="ph-trending" aria-label="Most searched games">
-
-          {displayOrder.map(({ game, rank }) => (
-            <TrendingCard
-              key={game.appId}
-              game={game}
-              rank={rank}
-              onPick={() => onSelect({ appId: game.appId, name: game.name })}
-            />
-          ))}
-        </div>
         </div>
       </div>
     </section>

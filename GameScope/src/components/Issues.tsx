@@ -1,7 +1,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Navbar from "./Navbar";
-import IssueSearch from "./IssueSearch";
 import PatchImpact from "./PatchImpact";
 import { getIssues, updateIssueStatus } from "../api";
 import type { GameAnalysis, IssueStatus, IssuesReport } from "../api";
@@ -24,7 +23,6 @@ interface IssuesProps {
   isLoggedIn?: boolean;
   accountEmail?: string;
   onLogout?: () => void;
-  onOpenGame: (appId: string) => Promise<void>;
   isAdmin?: boolean;
   // Shown inside Analytics: no navbar, page header or tab bar, and the
   // parent picks the tab
@@ -34,7 +32,7 @@ interface IssuesProps {
 }
 
 type Issue = IssuesReport["issues"][number];
-export type IssuesTab = "game" | "patches" | "compare";
+export type IssuesTab = "game" | "patches";
 type Tab = IssuesTab;
 
 const priorities: Issue["priority"][] = [
@@ -103,7 +101,6 @@ function Issues({
   isLoggedIn = false,
   accountEmail = "",
   onLogout,
-  onOpenGame,
   isAdmin = false,
   embedded = false,
   tab: tabProp,
@@ -111,9 +108,7 @@ function Issues({
 }: IssuesProps) {
   const hasGame = analyzed && analyzedAppId !== "";
 
-  const [tab, setTabState] = useState<Tab>(
-    tabProp ?? (hasGame ? "game" : "compare")
-  );
+  const [tab, setTabState] = useState<Tab>(tabProp ?? "game");
 
   useEffect(() => {
     if (tabProp) setTabState(tabProp);
@@ -123,7 +118,6 @@ function Issues({
     setTabState(next);
     onTabChange?.(next);
   };
-  const [compareTopic, setCompareTopic] = useState("Bugs");
 
   const [selectedIssueName, setSelectedIssueName] = useState("");
   const [sortBy, setSortBy] = useState("priority");
@@ -224,7 +218,7 @@ function Issues({
 
   if (!hasGame) {
     summary =
-      "Analyze a game on the Dashboard to see its recurring complaints, or compare a topic across every analyzed game.";
+      "Analyze a game on the Dashboard to see its recurring complaints.";
   } else if (loadError) {
     summary = loadError;
   } else if (!report) {
@@ -290,19 +284,6 @@ function Issues({
   };
 
   // ------------------------------------------
-  // COMPARE ISSUES ACROSS GAMES
-  // ------------------------------------------
-
-  const compareIssue = (topic: string) => {
-    setCompareTopic(topic);
-    setTab("compare");
-  };
-
-  // ------------------------------------------
-  // OPEN GAME FROM COMPARISON
-  // ------------------------------------------
-
-  // ------------------------------------------
   // OPEN AN ISSUE FROM PATCH IMPACT
   // ------------------------------------------
 
@@ -310,11 +291,6 @@ function Issues({
     if (issues.some((issue) => issue.name === topic)) {
       setSelectedIssueName(topic);
     }
-    setTab("game");
-  };
-
-  const openGame = async (appId: string) => {
-    await onOpenGame(appId);
     setTab("game");
   };
 
@@ -424,27 +400,7 @@ function Issues({
           >
             Patch impact
           </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === "compare"}
-            className={`issues-tab ${tab === "compare" ? "active" : ""}`}
-            onClick={() => setTab("compare")}
-          >
-            Compare across games
-          </button>
         </div>
-        )}
-
-        {/* COMPARE ACROSS GAMES */}
-        {tab === "compare" && (
-          <IssueSearch
-            topic={compareTopic}
-            setTopic={setCompareTopic}
-            onOpenGame={openGame}
-            onAnalyzeMore={() => setCurrentPage("dashboard")}
-          />
         )}
 
         {/* PATCH IMPACT */}
@@ -692,15 +648,6 @@ function Issues({
                     </div>
                   </>
                 )}
-
-                {/* COMPARE THIS ISSUE */}
-                <button
-                  type="button"
-                  className="issues-compare-link"
-                  onClick={() => compareIssue(selectedIssue.name)}
-                >
-                  How do other games do on {selectedIssue.name}? →
-                </button>
               </section>
             )}
           </div>

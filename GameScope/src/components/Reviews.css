@@ -127,24 +127,6 @@
   min-width: 0;
 }
 
-.rv-live {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--rv-accent);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 1.2px;
-}
-
-.rv-live-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--rv-accent-bright);
-  box-shadow: 0 0 0 3px var(--rv-accent-soft);
-}
-
 .rv-game-info strong {
   overflow: hidden;
   font-size: 17px;
@@ -181,27 +163,12 @@
   font-weight: 700;
 }
 
-.rv-pill {
-  flex: none;
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: var(--rv-accent-soft);
-  color: var(--rv-accent);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 1px;
-}
-
 /* ---------- Review intelligence ---------- */
 
 .rv-stats {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
-}
-
-.rv-stats-secondary {
-  margin-top: 12px;
 }
 
 .rv-stat {
@@ -211,11 +178,6 @@
   padding: 16px 18px;
   border: 1px solid var(--rv-line);
   border-radius: 14px;
-}
-
-.rv-stats-secondary .rv-stat {
-  background: var(--rv-field);
-  border-color: transparent;
 }
 
 .rv-stat span {
@@ -229,11 +191,6 @@
   font-size: 28px;
   font-weight: 400;
   line-height: 1.2;
-}
-
-.rv-stats-secondary .rv-stat strong {
-  color: var(--rv-accent);
-  font-size: 22px;
 }
 
 .rv-stat small {
@@ -253,11 +210,6 @@
   height: 100%;
   border-radius: 3px;
   background: var(--rv-accent-bright);
-}
-
-.rv-bar-muted > div {
-  background: var(--rv-muted);
-  opacity: 0.45;
 }
 
 /* ---------- Feed ---------- */
@@ -708,10 +660,6 @@
     flex-direction: column;
     align-items: flex-start;
   }
-
-  .rv-stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 @media (max-width: 768px) {
@@ -721,6 +669,10 @@
 
   .rv-card {
     padding: 20px 16px;
+  }
+
+  .rv-stats {
+    grid-template-columns: 1fr;
   }
 
   .rv-header h1 {
@@ -735,87 +687,4 @@
     width: 112px;
     height: 52px;
   }
-}
-
-
-/* ---------- Metric information tooltips ---------- */
-
-.rv-stat-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  width: fit-content;
-}
-
-.rv-info {
-  position: relative;
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-  cursor: help;
-  outline: none;
-}
-
-.rv-info-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 15px;
-  height: 15px;
-  border: 1px solid var(--rv-muted);
-  border-radius: 50%;
-  color: var(--rv-muted);
-  font-family: Arial, sans-serif;
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 1;
-  transition: color 0.15s ease, border-color 0.15s ease;
-}
-
-.rv-info-tooltip {
-  position: absolute;
-  z-index: 20;
-  bottom: calc(100% + 9px);
-  left: 50%;
-  width: 250px;
-  padding: 10px 12px;
-  border: 1px solid var(--rv-line);
-  border-radius: 10px;
-  background: #171717;
-  color: #ffffff;
-  font-size: 12px;
-  font-weight: 400;
-  line-height: 1.5;
-  text-align: left;
-  white-space: normal;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transform: translate(-50%, 4px);
-  transition:
-    opacity 0.15s ease,
-    transform 0.15s ease,
-    visibility 0.15s ease;
-}
-
-.rv-info:hover .rv-info-tooltip,
-.rv-info:focus .rv-info-tooltip {
-  opacity: 1;
-  visibility: visible;
-  transform: translate(-50%, 0);
-}
-
-.rv-info:hover .rv-info-icon,
-.rv-info:focus .rv-info-icon {
-  border-color: var(--rv-accent);
-  color: var(--rv-accent);
-}
-
-.rv-info:focus-visible .rv-info-icon {
-  outline: 2px solid var(--rv-accent-bright);
-  outline-offset: 3px;
 }

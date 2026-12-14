@@ -602,28 +602,6 @@ export interface IssuesReport {
   }[];
 }
 
-export interface TopicSearchResult {
-  topic: string;
-  minMentions: number;
-  games: {
-    appId: string;
-    name: string;
-    status: IssueStatus | null;
-    totalReviews: number;
-    mentions: number;
-    praised: number;
-    complaints: number;
-    praiseRate: number;
-    complaintRate: number;
-    trend: {
-      since: string;
-      earlierComplaintRate: number;
-      recentComplaintRate: number;
-      change: number;
-    } | null;
-  }[];
-}
-
 // =========================================================
 // PATCH IMPACT TYPES
 // =========================================================
@@ -1032,35 +1010,6 @@ export function getGameDetails(
 // =========================================================
 
 /*
- * Count a search for a game. Returns its new total.
- */
-export function recordSearch(appId: string) {
-  return request<{ appId: string; searches: number }>(
-    `/api/games/${encodeURIComponent(appId)}/searches`,
-    { method: "POST" }
-  );
-}
-
-export interface TrendingGame {
-  appId: string;
-  name: string;
-  searches: number;
-}
-
-/*
- * The most-searched games on the site, most first.
- */
-export function getTrending(
-  limit: number,
-  signal?: AbortSignal
-) {
-  return request<TrendingGame[]>(
-    `/api/trending?limit=${limit}`,
-    { signal }
-  );
-}
-
-/*
  * Steam's overall review rating for a game ("Very Positive", ...).
  * Works before the game has been analyzed.
  */
@@ -1120,31 +1069,6 @@ export function getIssues(
   return request<IssuesReport>(
     withParams(
       `/api/games/${encodeURIComponent(appId)}/issues`,
-      `min_mentions=${minMentions}`,
-      daysParam()
-    ),
-    { signal }
-  );
-}
-
-/*
- * The topics GameScope detects (Bugs, Story, ...), for Issue Search.
- */
-export function getTopics(signal?: AbortSignal) {
-  return request<string[]>("/api/topics", { signal });
-}
-
-/*
- * How players talk about one topic in every analyzed game.
- */
-export function searchTopic(
-  topic: string,
-  minMentions: number,
-  signal?: AbortSignal
-) {
-  return request<TopicSearchResult>(
-    withParams(
-      `/api/topics/${encodeURIComponent(topic)}/games`,
       `min_mentions=${minMentions}`,
       daysParam()
     ),
