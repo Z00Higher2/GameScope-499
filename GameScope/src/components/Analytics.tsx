@@ -25,7 +25,7 @@ import "./Analytics.css";
 import "./AnalyticsPage.css";
 import type { Page, Mode } from "../type";
 
-export type AnalyticsTab = "overview" | "issues" | "patches" | "compare";
+export type AnalyticsTab = "overview" | "issues" | "patches";
 
 interface AnalyticsProps {
   darkMode: boolean;
@@ -42,8 +42,6 @@ interface AnalyticsProps {
   analysis: GameAnalysis | null;
   onLogoClick: () => void;
   isAdmin?: boolean;
-  // Opens a game picked from Compare games (the old Issues page did this)
-  onOpenGame: (appId: string) => Promise<void>;
   initialTab?: AnalyticsTab;
 
   isOrganizationAdmin?: boolean;
@@ -54,13 +52,11 @@ const TABS: { id: AnalyticsTab; label: string }[] = [
   { id: "overview", label: "Overview" },
   { id: "issues", label: "Issues" },
   { id: "patches", label: "Patch impact" },
-  { id: "compare", label: "Compare games" },
 ];
 
 const ISSUE_TABS: Record<Exclude<AnalyticsTab, "overview">, IssuesTab> = {
   issues: "game",
   patches: "patches",
-  compare: "compare",
 };
 
 function describeQuality(score: number): string {
@@ -135,7 +131,6 @@ function Analytics({
   accountEmail = "",
   onLogout,
   isAdmin = false,
-  onOpenGame,
   initialTab = "overview",
   isOrganizationAdmin = false,
   organizationAdminAccessError = "",
@@ -146,7 +141,6 @@ function Analytics({
     "overview",
     "issues",
     "patches",
-    "compare",
   ];
 
   return savedTab && validTabs.includes(savedTab as AnalyticsTab)
@@ -254,7 +248,6 @@ useEffect(() => {
           <strong>No game analyzed yet</strong>
           <p>
             Analyze a Steam game on the Dashboard to see its analytics.
-            Compare games works without one.
           </p>
           <button type="button" onClick={() => setCurrentPage("dashboard")}>
             Go to Dashboard
@@ -379,7 +372,7 @@ useEffect(() => {
             </div>
           </section>
 
-          <section className="an-card">
+          <section className="an-card an-full">
             <div className="an-card-head">
                 <h2>
                   Topics
@@ -430,23 +423,6 @@ useEffect(() => {
             </div>
           </section>
 
-          <section className="an-card">
-            <div className="an-card-head">
-              <h2>Playtime vs. recommendation</h2>
-            </div>
-            <div className="an-chart">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={analysis.playtimeRecommendation} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
-                  <CartesianGrid stroke={colors.grid} vertical={false} />
-                  <XAxis dataKey="range" tick={{ fill: colors.text, fontSize: 12 }} axisLine={false} tickLine={false} />
-                  <YAxis tick={{ fill: colors.text, fontSize: 12 }} axisLine={false} tickLine={false} />
-                  <Tooltip content={<ChartTooltip />} cursor={{ fill: colors.grid }} />
-                  <Bar dataKey="recommended" name="Recommended" stackId="a" fill={colors.accent} />
-                  <Bar dataKey="notRecommended" name="Not recommended" stackId="a" fill={colors.neutral} radius={[6, 6, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </section>
         </div>
       </>
     );
@@ -467,7 +443,7 @@ useEffect(() => {
             <h1>Analytics</h1>
             <p className="an-subtitle">
               Patterns in player feedback, the issues behind them, and how
-              updates and other games compare.
+              updates changed them.
             </p>
           </div>
 
@@ -480,10 +456,6 @@ useEffect(() => {
                   preferredImage={gameHeaderImage}
                 />
               <div className="an-game-info">
-                <span className="an-live">
-                  <span className="an-live-dot" />
-                  LIVE ANALYSIS
-                </span>
                 <strong>{analysis.game.name}</strong>
                 <small>Steam App ID {analyzedAppId}</small>
               </div>
@@ -528,7 +500,6 @@ useEffect(() => {
             isLoggedIn={isLoggedIn}
             accountEmail={accountEmail}
             onLogout={onLogout}
-            onOpenGame={onOpenGame}
             isAdmin={isAdmin}
           />
         )}

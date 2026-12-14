@@ -2,20 +2,16 @@
 import { useEffect, useRef, useState } from "react";
 import {
   searchGames,
-  getGameDetails,
   analyzeGame,
-  recordSearch,
-  getImportedSteamLibrary,
 } from "../api";
-import type { GameDetails, GameAnalysis } from "../api";
-import { getSteamImageSources } from "../steamImages";
+import type { GameAnalysis } from "../api";
 import Navbar from "./Navbar";
 import ReviewHero from "./ReviewHero";
 import GameTags from "./GameTags";
 import type { SearchGame } from "./ReviewHero";
 import type { Page, Mode } from "../type";
-import { loadPreferences } from "../preferences";
 import "./PlayerHome.css";
+import { GameOverview, useGameDetails, useScrollReveal } from "./GameOverview";
 import RightGameForPlayer from "./RightGameForPlayer";
 
 interface PlayerHomeProps {
@@ -26,6 +22,8 @@ interface PlayerHomeProps {
   onLogoClick: () => void;
   mode: Mode;
   onAnalyzeGame?: (appId: string, analysis: GameAnalysis) => void;
+  // The last analysis, shown again when the player comes back
+  savedAnalysis?: GameAnalysis | null;
 
   // My Library: selected game to analyze
   libraryGameToAnalyze: {
@@ -45,175 +43,8 @@ interface PlayerHomeProps {
   organizationAdminAccessError?: string;
 }
 
-// ==================================================
-// SCROLL REVEAL
-// ==================================================
-
-function useScrollReveal() {
-  const containerRef = useRef<HTMLElement | null>(null);
-
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
-
-    const revealObserver = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add("is-visible");
-          } else {
-            entry.target.classList.remove("is-visible");
-          }
-        });
-      },
-      {
-        threshold: 0.05,
-        rootMargin: "0px 0px -20px 0px",
-      }
-    );
-
-    const observeRevealElements = (root: Element) => {
-      if (root.matches(".scroll-reveal")) {
-        revealObserver.observe(root);
-      }
-
-      root.querySelectorAll(".scroll-reveal").forEach((element) => {
-        revealObserver.observe(element);
-      });
-    };
-
-    observeRevealElements(container);
-
-    const mutationObserver = new MutationObserver((mutations) => {
-      mutations.forEach((mutation) => {
-        mutation.addedNodes.forEach((node) => {
-          if (node instanceof Element) {
-            observeRevealElements(node);
-          }
-        });
-      });
-    });
-
-    mutationObserver.observe(container, {
-      childList: true,
-      subtree: true,
-    });
-
-    return () => {
-      revealObserver.disconnect();
-      mutationObserver.disconnect();
-    };
-  }, []);
-
-  return containerRef;
-}
-
-// ==================================================
-// PRICE AND DATE FORMATTING
-// ==================================================
-
-function formatPrice(details: GameDetails): string {
-  if (details.price === 0) return "Free to Play";
-  if (details.price === null) return "Not available";
-
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-  }).format(details.price);
-}
-
-function formatReleaseDate(value: string | null): string {
-  if (!value) return "Not listed";
-
-  const date = new Date(`${value}T00:00:00Z`);
-
-  if (Number.isNaN(date.getTime())) return value;
-
-  return new Intl.DateTimeFormat("en-US", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    timeZone: "UTC",
-  }).format(date);
-}
-
 function formatNumber(value: number): string {
   return value.toLocaleString("en-US");
-}
-
-// ==================================================
-// GAME COVER
-// ==================================================
-
-function GameCover({
-  appId,
-  name,
-  headerImage,
-}: {
-  appId: string;
-  name: string;
-  headerImage?: string | null;
-}) {
-  const sources = getSteamImageSources(appId, headerImage);
-  const [sourceIndex, setSourceIndex] = useState(0);
-
-  useEffect(() => {
-    setSourceIndex(0);
-  }, [appId, headerImage]);
-
-  if (sourceIndex >= sources.length) {
-    return (
-      <div
-        className="player-game-icon"
-        aria-label={`${name} image unavailable`}
-      >
-        <span>{(name || "G").charAt(0).toUpperCase()}</span>
-      </div>
-    );
-  }
-
-  return (
-    <img
-      className="player-game-cover"
-      src={sources[sourceIndex]}
-      alt={`${name} cover art`}
-      loading="lazy"
-      onError={() => setSourceIndex((index) => index + 1)}
-    />
-  );
-}
-
-// ==================================================
-// GAME META
-// ==================================================
-
-function GameMeta({
-  developer,
-  releaseDate,
-  price,
-}: {
-  developer: string;
-  releaseDate: string;
-  price: string;
-}) {
-  return (
-    <div className="player-game-meta">
-      <div className="player-meta-item">
-        <span>Developer</span>
-        <strong>{developer}</strong>
-      </div>
-
-      <div className="player-meta-item">
-        <span>Release date</span>
-        <strong>{releaseDate}</strong>
-      </div>
-
-      <div className="player-meta-item">
-        <span>Price</span>
-        <strong>{price}</strong>
-      </div>
-    </div>
-  );
 }
 
 // ==================================================
@@ -241,8 +72,6 @@ function AnalysisResults({
           <h2>Analysis results</h2>
           <p>Player feedback for {analysis.game.name}.</p>
         </div>
-
-        <span className="player-demo-tag">ANALYSIS COMPLETE</span>
       </div>
 
       <GameTags appId={analysis.game.appId} />
@@ -460,6 +289,7 @@ function PlayerHome({
   onLogoClick,
   mode,
   onAnalyzeGame,
+  savedAnalysis = null,
 
   // My Library
   libraryGameToAnalyze,
@@ -477,39 +307,25 @@ function PlayerHome({
 }: PlayerHomeProps) {
   const revealRef = useScrollReveal();
 
-  const [searchValue, setSearchValue] = useState("");
-  const [ownedAppIds, setOwnedAppIds] = useState<string[]>([]);
+  const [searchValue, setSearchValue] = useState(
+    () => savedAnalysis?.game.name ?? ""
+  );
   const [libraryGameName, setLibraryGameName] = useState("");
 
   // Prevent the same library selection from being processed twice.
   const lastLibraryGameRef = useRef<string | null>(null);
 
-  // Settings > Hide games I already own: skip imported Steam games on the trending cards
-  useEffect(() => {
-    if (!isLoggedIn || !steamConnected || !loadPreferences().hideOwnedGames) {
-      setOwnedAppIds([]);
-      return;
-    }
-
-    const controller = new AbortController();
-
-    getImportedSteamLibrary(controller.signal)
-      .then(({ games }) => setOwnedAppIds(games.map((game) => game.appId)))
-      .catch(() => undefined);
-
-    return () => controller.abort();
-  }, [isLoggedIn, steamConnected]);
-
   const [searchResults, setSearchResults] = useState<SearchGame[]>([]);
-  const [selectedGame, setSelectedGame] = useState<SearchGame | null>(null);
+  const [selectedGame, setSelectedGame] = useState<SearchGame | null>(() =>
+    savedAnalysis
+      ? { appId: savedAnalysis.game.appId, name: savedAnalysis.game.name }
+      : null
+  );
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchError, setSearchError] = useState("");
 
-  const [details, setDetails] = useState<GameDetails | null>(null);
-  const [detailsLoading, setDetailsLoading] = useState(false);
-  const [detailsError, setDetailsError] = useState("");
 
-  const [analysis, setAnalysis] = useState<GameAnalysis | null>(null);
+  const [analysis, setAnalysis] = useState<GameAnalysis | null>(savedAnalysis);
   const [analysisLoading, setAnalysisLoading] = useState(false);
   const [analysisError, setAnalysisError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
@@ -518,11 +334,29 @@ function PlayerHome({
   const searchRequestId = useRef(0);
   const analysisRequestId = useRef(0);
 
+  // After a reload the saved analysis arrives after the first render
+  useEffect(() => {
+    if (!savedAnalysis || analysis || analysisLoading) return;
+
+    setAnalysis(savedAnalysis);
+    setSelectedGame({
+      appId: savedAnalysis.game.appId,
+      name: savedAnalysis.game.name,
+    });
+    setSearchValue(savedAnalysis.game.name);
+  }, [savedAnalysis]);
+
   const typedValue = searchValue.trim();
 
   const detailsAppId =
     selectedGame?.appId ??
     (/^\d+$/.test(typedValue) ? typedValue : "");
+
+  const {
+    details,
+    loading: detailsLoading,
+    error: detailsError,
+  } = useGameDetails(detailsAppId);
 
   // Search suggestions only. Selecting a result does not analyze it.
   useEffect(() => {
@@ -581,54 +415,6 @@ function PlayerHome({
   }, [searchValue, selectedGame, selectedTags]);
 
   
-  // Fetch store details only; never trigger review analysis here.
-  useEffect(() => {
-    if (!detailsAppId) {
-      setDetails(null);
-      setDetailsLoading(false);
-      setDetailsError("");
-      return;
-    }
-
-    const controller = new AbortController();
-
-    setDetails(null);
-    setDetailsError("");
-    setDetailsLoading(true);
-
-    console.log("[PlayerHome] Fetching game details:", detailsAppId);
-
-    const timeoutId = window.setTimeout(() => {
-      getGameDetails(detailsAppId, controller.signal)
-        .then((result) => {
-          console.log("[PlayerHome] Full game details response:", result);
-          console.log("[PlayerHome] Header image URL:", result.headerImage);
-
-          if (!controller.signal.aborted) {
-            setDetails(result);
-          }
-        })
-        .catch((error: Error) => {
-          console.error("[PlayerHome] Game details request failed:", error);
-
-          if (!controller.signal.aborted) {
-            setDetailsError(
-              error.message || "Couldn't load store details for this game."
-            );
-          }
-        })
-        .finally(() => {
-          if (!controller.signal.aborted) {
-            setDetailsLoading(false);
-          }
-        });
-    }, 400);
-
-    return () => {
-      window.clearTimeout(timeoutId);
-      controller.abort();
-    };
-  }, [detailsAppId]);
 
   
   // This is the only function that requests a review analysis.
@@ -740,7 +526,6 @@ function PlayerHome({
 
     if (/^\d+$/.test(value)) {
       setLibraryGameName("");
-      recordSearch(value).catch(() => undefined);
       void runAnalysis(value);
       return;
     }
@@ -865,83 +650,21 @@ function PlayerHome({
         links={[
           { label: "COMPARE GAMES", onClick: () => setCurrentPage("compare") },
         ]}
-        hiddenAppIds={ownedAppIds}
         selectedTags={selectedTags}
         onSelectedTagsChange={setSelectedTags}
       />
 
       {/* SELECTED GAME DETAILS */}
       {detailsAppId && (
-        <section className="player-overview scroll-reveal">
-          <div className="player-section-heading">
-            <div>
-              <span className="player-eyebrow">PLAYER INSIGHTS</span>
-              <h2>Game overview</h2>
-            </div>
-
-            <span className="player-demo-tag">
-              STEAM STORE DATA
-            </span>
-          </div>
-
-          <article className="player-game-card">
-            <div className="player-game-heading">
-              <GameCover
-                key={`${detailsAppId}-${details?.headerImage ?? ""}`}
-                appId={detailsAppId}
-                name={displayedGameName || `App ${detailsAppId}`}
-                headerImage={details?.headerImage}
-              />
-
-              <div>
-                <h3>
-                  {displayedGameName || `App ${detailsAppId}`}
-                </h3>
-
-                <p>Steam App ID: {detailsAppId}</p>
-              </div>
-            </div>
-
-            {detailsLoading && (
-              <p className="player-game-description">
-                Loading game details...
-              </p>
-            )}
-
-            {!detailsLoading && detailsError && (
-              <p className="player-search-error" role="alert">
-                {detailsError}
-              </p>
-            )}
-
-            {details && (
-              <>
-                {details.shortDescription && (
-                  <p className="player-game-description">
-                    {details.shortDescription}
-                  </p>
-                )}
-
-                <GameMeta
-                  developer={details.developer ?? "Not listed"}
-                  releaseDate={formatReleaseDate(details.releaseDate)}
-                  price={formatPrice(details)}
-                />
-              </>
-            )}
-
-            {!detailsLoading && !detailsError && !details && (
-              <p className="player-game-description">
-                No store details were found for this App ID.
-              </p>
-            )}
-
-            <p className="player-data-disclaimer">
-              Click Analyze Game to view review sentiment, common issues,
-              and personalized game-fit insights.
-            </p>
-          </article>
-        </section>
+        <GameOverview
+          appId={detailsAppId}
+          name={displayedGameName}
+          details={details}
+          loading={detailsLoading}
+          error={detailsError}
+          eyebrow="PLAYER INSIGHTS"
+          note="Click Analyze Game to view review sentiment, common issues, and personalized game-fit insights."
+        />
       )}
 
       {/* ANALYSIS LOADING */}

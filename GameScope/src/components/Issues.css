@@ -371,25 +371,6 @@
   grid-template-rows: minmax(0, 1fr) 24px;
 }
 
-.issues-compare-link {
-  margin-top: 20px;
-  padding: 0;
-
-  border: 0;
-  background: none;
-  color: var(--issues-purple);
-
-  font-size: 13px;
-  font-weight: 750;
-  text-align: left;
-
-  cursor: pointer;
-}
-
-.issues-compare-link:hover {
-  text-decoration: underline;
-}
-
 @media (max-width: 1000px) {
   .issues-layout {
     grid-template-columns: minmax(0, 1fr);

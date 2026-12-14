@@ -394,9 +394,11 @@ function CompareGames({
     if (searchTarget === "left") {
       setLeftGame(game);
       setLeftData(null);
+      if (!rightGame) setSearchTarget("right");
     } else {
       setRightGame(game);
       setRightData(null);
+      if (!leftGame) setSearchTarget("left");
     }
 
     setSearch("");
@@ -462,6 +464,7 @@ function CompareGames({
       setRightData(null);
     }
 
+    setSearchTarget(side);
     setShowResults(false);
     setComparisonError("");
   };
@@ -488,7 +491,11 @@ function CompareGames({
   // -------------------------------------------------
 
   return (
-    <div className={`compare-page ${darkMode ? "compare-dark" : ""}`}>
+    <div
+      className={`compare-page ${darkMode ? "compare-dark" : ""} ${
+        mode === "developer" ? "compare-dev" : ""
+      }`}
+    >
       <Navbar {...sharedNavbarProps} />
 
       <main className="compare-main">
@@ -498,8 +505,9 @@ function CompareGames({
           <h1>Compare two games</h1>
 
           <p className="compare-subtitle">
-            See how Steam players rate two games, and what they complain
-            about, before you pick one.
+            {mode === "developer"
+              ? "See how Steam players rate two games, and what they complain about."
+              : "See how Steam players rate two games, and what they complain about, before you pick one."}
           </p>
         </header>
 

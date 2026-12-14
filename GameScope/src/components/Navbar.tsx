@@ -85,14 +85,6 @@ function Navbar({
       return;
     }
 
-    // Compare is for Player mode (guests included).
-    if (page === "compare" && !isPlayer) {
-      setCurrentPage("login");
-      setMobileExpanded(false);
-      setAccountDropdownOpen(false);
-      return;
-    }
-
     // My Games is available only to logged-in Developers.
     if (page === "my-games" && (!isLoggedIn || !isDeveloper)) {
       setCurrentPage("login");
@@ -303,7 +295,7 @@ function Navbar({
               currentPage === "reviews" ? "active" : ""
             }`}
             onClick={() => navigateTo("reviews")}
-            aria-label={isPlayer ? "Go to Your Reviewed Games" : "Go to Reviews"}
+            aria-label="Go to Reviews"
           >
             <span className="nav-icon">
               <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -312,9 +304,7 @@ function Navbar({
                 <path d="M8 12.5h5" />
               </svg>
             </span>
-            <span className="nav-text">
-              {isPlayer ? "Your Reviewed Games" : "Reviews"}
-            </span>
+            <span className="nav-text">Reviews</span>
           </button>
 
           {/* Compare Games - Logged-in Players only */}
@@ -428,7 +418,7 @@ function Navbar({
           {!isLoggedIn ? (
             <button
               type="button"
-              className={`nav-item ${
+              className={`nav-item nav-login ${
                 currentPage === "login" ? "active" : ""
               }`}
               onClick={() => navigateTo("login")}

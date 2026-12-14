@@ -85,6 +85,7 @@ interface SettingsProps {
   isLoggedIn?: boolean;
   accountEmail?: string;
   onLogout?: () => void;
+  onExitGuest?: () => void;
 
   // Retained for compatibility with App.tsx.
   steamConnected: boolean;
@@ -106,6 +107,7 @@ function Settings({
   isLoggedIn = false,
   accountEmail = "",
   onLogout,
+  onExitGuest,
   isAdmin = false,
   isOrganizationAdmin = false,
   organizationAdminAccessError = "",
@@ -698,13 +700,6 @@ function Settings({
                 value="None yet"
               />
             )}
-
-            <ToggleRow
-              label="Hide games I already own"
-              help="Skips games in your imported Steam library on the trending cards. Needs a linked Steam account with your library imported."
-              checked={preferences.hideOwnedGames}
-              onChange={(value) => updatePreference("hideOwnedGames", value)}
-            />
           </>
         );
 
@@ -888,6 +883,11 @@ function Settings({
             <button type="button" onClick={resetPreferences}>
               Defaults
             </button>
+            {!isLoggedIn && onExitGuest && (
+              <button type="button" onClick={onExitGuest}>
+                Exit guest mode
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setCurrentPage(isPlayer ? "player" : "dashboard")}
